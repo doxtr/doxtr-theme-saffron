@@ -545,26 +545,32 @@ def _render_recipe_card_preview_html(rec: dict[str, Any]) -> str:
     img_alt = _esc_html(rec.get("image_alt") or rec.get("title") or "")
     rating = rec.get("rating")
 
+    time_badge_html = (
+        f'<span class="saffron-card-time">{_esc_html(total_raw)}</span>' if total_raw else ""
+    )
     if img_href:
         media_html = (
             f'<div class="saffron-card-media">'
             f'<img class="saffron-card-img no-auto-image-adapt" src="{_esc_html(img_href)}" alt="{img_alt}" loading="lazy" />'
-            f'{f"<span class=\"saffron-card-time\">{_esc_html(total_raw)}</span>" if total_raw else ""}'
+            f"{time_badge_html}"
             f"</div>"
         )
     else:
         monogram = _esc_html((str(rec.get("title") or "R"))[:1].upper())
         media_html = (
             f'<div class="saffron-card-media saffron-card-placeholder" aria-hidden="true">'
-            f'<span>{monogram}</span>'
-            f'{f"<span class=\"saffron-card-time\">{_esc_html(total_raw)}</span>" if total_raw else ""}'
+            f"<span>{monogram}</span>"
+            f"{time_badge_html}"
             f"</div>"
         )
 
     kicker = " · ".join(_esc_html(p) for p in (course, cuisine) if p)
+    kicker_html = f'<div class="saffron-card-kicker">{kicker}</div>' if kicker else ""
+    summary_html = f'<p class="saffron-card-summary">{summary}</p>' if summary else ""
     badges = "".join(
         f'<span class="saffron-pill saffron-pill-diet">{_esc_html(d)}</span>' for d in diets[:3]
     )
+    badges_html = f'<div class="saffron-card-badges">{badges}</div>' if badges else ""
     meta_bits = []
     if servings_raw:
         meta_bits.append(_esc_html(servings_raw))
@@ -590,10 +596,10 @@ def _render_recipe_card_preview_html(rec: dict[str, Any]) -> str:
         f'<a class="saffron-grid-card-link" href="{href}">'
         f"{media_html}"
         f'<div class="saffron-card-body">'
-        f'{f"<div class=\"saffron-card-kicker\">{kicker}</div>" if kicker else ""}'
+        f"{kicker_html}"
         f'<h3 class="saffron-card-title">{title}</h3>'
-        f'{f"<p class=\"saffron-card-summary\">{summary}</p>" if summary else ""}'
-        f'{f"<div class=\"saffron-card-badges\">{badges}</div>" if badges else ""}'
+        f"{summary_html}"
+        f"{badges_html}"
         f'<div class="saffron-card-meta">{" · ".join(meta_bits)}</div>'
         f"</div></a></article>\n"
     )
