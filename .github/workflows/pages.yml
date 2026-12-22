@@ -1,0 +1,108 @@
+name: Deploy Theme Showcase
+
+on:
+  push:
+    branches: [ main ]
+  release:
+    types: [ published ]
+  workflow_dispatch:
+    inputs:
+      reactor_tag:
+        description: 'Optional doxtr/reactor tag override (defaults to latest released tag)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: "!endsWith(github.repository, '-dev')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: false
+          swap-storage: true
+      - uses: actions/checkout@v4
+        with:
+          path: theme-src
+          lfs: true
+      - uses: actions/checkout@v4
+        with:
+          repository: doxtr/doxamples
+          ref: main
+          path: doxamples
+          lfs: true
+      - name: Resolve latest released doxtr/reactor image tag
+        id: reactor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.reactor_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh api repos/doxtr/reactor/releases/latest --jq '.tag_name' | sed 's/^v//')
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "image=doxtr/reactor:${TAG}" >> "$GITHUB_OUTPUT"
+      - name: Pull container image
+        run: docker pull "${{ steps.reactor.outputs.image }}"
+      - name: Build showcase
+        run: |
+          docker run --rm --init --ipc=host \
+            -e HOST_UID=$(id -u) \
+            -e HOST_GID=$(id -g) \
+            -v ${{ github.workspace }}:/workspaces/docs \
+            -w /workspaces/docs/doxamples \
+            "${{ steps.reactor.outputs.image }}" \
+            bash -euo pipefail -c '
+              trap "chown -R \"${HOST_UID}:${HOST_GID}\" /workspaces/docs/doxamples/build 2>/dev/null || true" EXIT
+              pip install --upgrade "doxtr-theme-core>=0.9.0" "doxtr-html-layout-core>=0.5.0" "doxtr-pdf-layout-core>=0.2.0" "doxtr-epub-layout-core>=0.2.0"
+              for pkg in doxtr-html-layout-saffron doxtr-epub-layout-saffron doxtr-pdf-layout-saffron; do
+                pip install --upgrade "${pkg}>=0.1.0" || pip install --no-deps "git+https://github.com/doxtr/${pkg}.git"
+              done
+              pip install --no-deps --force-reinstall /workspaces/docs/theme-src
+              export DOXTR_THEME_EXT="doxtr_theme_saffron"
+              export DOXAMPLES_DOWNLOADS_ENABLED=1
+              export DOXAMPLES_THEME_NAME="doxtr-theme-saffron"
+              export DOXAMPLES_THEME_LABEL="Saffron"
+              export DOXAMPLES_REPO_URL="https://github.com/doxtr/doxtr-theme-saffron"
+              export DOXAMPLES_DRAFT_ENABLED=0
+              doxtr build --config doxtr-showcase.toml --clean --verify
+            '
+      - name: Upload built showcase artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: doxtr-theme-saffron-showcase
+          path: |
+            doxamples/build/html/
+            doxamples/build/latex/*.pdf
+            doxamples/build/epub/*.epub
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: doxamples/build/html
+  deploy:
+    needs: build
+    if: "!endsWith(github.repository, '-dev') && (github.ref == 'refs/heads/main' || github.event_name == 'release' || github.event_name == 'workflow_dispatch')"
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

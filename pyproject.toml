@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "doxtr-theme-saffron"
+version = "0.1.0"
+authors = [{ name = "Jens Frey", email = "jens.frey@coffeecrew.org" }]
+description = "Saffron editorial culinary and recipe brand theme for Doxtr across HTML5, EPUB3, LuaLaTeX PDF, Confluence, Hugo, and plain text."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Framework :: Sphinx :: Extension",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Documentation :: Sphinx",
+]
+dependencies = [
+    "doxtr-theme-core>=0.8.0",
+    "Sphinx>=7.0",
+]
+
+[project.optional-dependencies]
+saffron = [
+    "doxtr-html-layout-saffron>=0.1.0",
+    "doxtr-epub-layout-saffron>=0.1.0",
+    "doxtr-pdf-layout-saffron>=0.1.0",
+]
+atlas = [
+    "doxtr-html-layout-atlas>=0.3.0",
+    "doxtr-epub-layout-atlas>=0.1.0",
+    "doxtr-pdf-layout-atlas>=0.1.0",
+]
+core = [
+    "doxtr-html-layout-core>=0.3.0",
+    "doxtr-epub-layout-core>=0.1.0",
+    "doxtr-pdf-layout-core>=0.1.0",
+]
+test = [
+    "pytest>=7.0",
+    "pillow>=10.0",
+]
+all = [
+    "doxtr-theme-saffron[saffron,test]",
+]
+
+[project.urls]
+Homepage = "https://github.com/doxtr/doxtr-theme-saffron"
+Repository = "https://github.com/doxtr/doxtr-theme-saffron"
+Issues = "https://github.com/doxtr/doxtr-theme-saffron/issues"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["doxtr_theme_saffron*"]
+
+[tool.setuptools.package-data]
+doxtr_theme_saffron = ["assets/*.png", "fonts/*.ttf", "fonts/*.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

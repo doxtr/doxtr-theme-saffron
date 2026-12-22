@@ -1,0 +1,11 @@
+master-repo/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build*/
+.pytest_cache/
+.coverage
+.mypy_cache/
+.ruff_cache/
+.DS_Store
