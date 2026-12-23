@@ -23,6 +23,12 @@ from doxtr_theme_core import (
 )
 
 from .directives import collect_all_recipes, register_saffron_directives
+from .nutrition_db import (
+    DEFAULT_NUTRITION_FIELDS,
+    NutritionLookupEngine,
+    compute_recipe_nutrition_from_ingredients,
+    load_bundled_ingredients,
+)
 from .schema_recipe import (
     SCHEMA_ORG_RECIPE_URL,
     detect_recipe_format,
@@ -32,7 +38,7 @@ from .schema_recipe import (
     serialize_schema_rdf,
 )
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = PACKAGE_DIR / "assets"
@@ -612,6 +618,11 @@ def setup(app: Any) -> dict[str, Any]:
     add_config_value_if_missing(app, "doxtr_theme_saffron_default_format", "auto", "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_schema_url", SCHEMA_ORG_RECIPE_URL, "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_export_jsonld", True, "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_nutrition_mode", "auto", "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_nutrition_db", "", "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_pantry", "", "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_nutrition_fields", list(DEFAULT_NUTRITION_FIELDS), "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_nutrition_warn_unmatched", True, "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_show_logo", True, "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_cookbook_meta", {}, "env")
 
@@ -650,6 +661,10 @@ __all__ = [
     "schema_to_saffron_model",
     "saffron_to_schema_jsonld",
     "serialize_schema_rdf",
+    "DEFAULT_NUTRITION_FIELDS",
+    "NutritionLookupEngine",
+    "compute_recipe_nutrition_from_ingredients",
+    "load_bundled_ingredients",
     "collect_all_recipes",
     "setup",
 ]

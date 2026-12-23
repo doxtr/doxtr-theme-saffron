@@ -1147,6 +1147,8 @@ def schema_to_saffron_model(
         "equipment": equipment,
         "nutrition": nutrition,
         "notes": notes,
+        "nutrition_mode": str(ov.get("nutrition") or props.get("nutritionMode") or "").strip().lower(),
+        "cooked_weight": str(props.get("cookedWeight") or "").strip(),
         "schema_jsonld": dict(schema_dict),
     }
 
@@ -1327,6 +1329,8 @@ def saffron_to_schema_jsonld(
         prop_map["ovenTemperature"] = f"{record['temp']['c']} °C"
     if record.get("source"):
         prop_map["source"] = str(record["source"])
+    if nutr_profile.get("is_auto_calculated") and nutr_profile.get("nutrition_source"):
+        prop_map["nutritionSource"] = str(nutr_profile["nutrition_source"])
     if groups_ordered and "ingredientGroups" not in prop_map:
         prop_map["ingredientGroups"] = groups_ordered
     if prop_map:

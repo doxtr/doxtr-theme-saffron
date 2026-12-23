@@ -1,0 +1,5094 @@
+{
+  "schema_version": 1,
+  "source": "USDA FoodData Central (SR Legacy & Foundation Foods, CC0 1.0 Public Domain)",
+  "source_url": "https://fdc.nal.usda.gov/",
+  "ingredients": [
+    {
+      "id": "bread-flour",
+      "name": "Wheat flour, white, bread, enriched",
+      "aliases": [
+        "bread flour",
+        "strong bread flour",
+        "strong flour",
+        "high-protein flour",
+        "weizenmehl type 550",
+        "brotmehl",
+        "mehl 550"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 361,
+        "proteinContent": 12.0,
+        "carbohydrateContent": 72.5,
+        "fatContent": 1.7,
+        "saturatedFatContent": 0.24,
+        "fiberContent": 2.4,
+        "sugarContent": 0.3,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.54,
+      "portions": {
+        "cup": 127.0,
+        "tbsp": 8.0,
+        "tsp": 2.6
+      },
+      "fdc_id": 169761
+    },
+    {
+      "id": "all-purpose-flour",
+      "name": "Wheat flour, white, all-purpose, enriched",
+      "aliases": [
+        "all-purpose flour",
+        "ap flour",
+        "plain flour",
+        "white flour",
+        "wheat flour",
+        "weizenmehl",
+        "weizenmehl type 405",
+        "mehl"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 364,
+        "proteinContent": 10.3,
+        "carbohydrateContent": 76.3,
+        "fatContent": 1.0,
+        "saturatedFatContent": 0.16,
+        "fiberContent": 2.7,
+        "sugarContent": 0.3,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.53,
+      "portions": {
+        "cup": 125.0,
+        "tbsp": 7.8,
+        "tsp": 2.6
+      },
+      "fdc_id": 169761
+    },
+    {
+      "id": "whole-wheat-flour",
+      "name": "Wheat flour, whole-grain",
+      "aliases": [
+        "whole wheat flour",
+        "wholemeal flour",
+        "vollkornmehl",
+        "weizenvollkornmehl"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 340,
+        "proteinContent": 13.2,
+        "carbohydrateContent": 72.0,
+        "fatContent": 2.5,
+        "saturatedFatContent": 0.43,
+        "fiberContent": 10.7,
+        "sugarContent": 0.4,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.51,
+      "portions": {
+        "cup": 120.0,
+        "tbsp": 7.5
+      },
+      "fdc_id": 168893
+    },
+    {
+      "id": "spelt-flour",
+      "name": "Spelt flour, whole-grain",
+      "aliases": [
+        "spelt flour",
+        "stoneground spelt flour",
+        "whole spelt flour",
+        "dinkelmehl",
+        "dinkelvollkornmehl"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 338,
+        "proteinContent": 14.6,
+        "carbohydrateContent": 70.2,
+        "fatContent": 2.4,
+        "saturatedFatContent": 0.4,
+        "fiberContent": 10.7,
+        "sugarContent": 6.8,
+        "sodiumContent": 8,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.52,
+      "portions": {
+        "cup": 123.0,
+        "tbsp": 7.7
+      },
+      "fdc_id": 169745
+    },
+    {
+      "id": "rye-flour",
+      "name": "Rye flour, dark",
+      "aliases": [
+        "rye flour",
+        "dark rye flour",
+        "roggenmehl"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 325,
+        "proteinContent": 14.7,
+        "carbohydrateContent": 68.7,
+        "fatContent": 2.2,
+        "saturatedFatContent": 0.25,
+        "fiberContent": 15.1,
+        "sugarContent": 1.0,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.54,
+      "portions": {
+        "cup": 128.0,
+        "tbsp": 8.0
+      },
+      "fdc_id": 168884
+    },
+    {
+      "id": "buckwheat-flour",
+      "name": "Buckwheat flour, whole-groat",
+      "aliases": [
+        "buckwheat flour",
+        "buchweizenmehl"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 335,
+        "proteinContent": 12.6,
+        "carbohydrateContent": 70.6,
+        "fatContent": 3.1,
+        "saturatedFatContent": 0.68,
+        "fiberContent": 10.0,
+        "sugarContent": 2.6,
+        "sodiumContent": 11,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.51,
+      "portions": {
+        "cup": 120.0,
+        "tbsp": 7.5
+      },
+      "fdc_id": 168871
+    },
+    {
+      "id": "almond-flour",
+      "name": "Nuts, almonds, flour/blanched meal",
+      "aliases": [
+        "almond flour",
+        "almond meal",
+        "ground almonds",
+        "mandelmehl",
+        "gemahlene mandeln"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 571,
+        "proteinContent": 21.4,
+        "carbohydrateContent": 21.4,
+        "fatContent": 50.0,
+        "saturatedFatContent": 3.9,
+        "fiberContent": 10.7,
+        "sugarContent": 3.6,
+        "sodiumContent": 0,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.41,
+      "portions": {
+        "cup": 96.0,
+        "tbsp": 6.0
+      },
+      "fdc_id": 170567
+    },
+    {
+      "id": "rice-flour",
+      "name": "Rice flour, white",
+      "aliases": [
+        "rice flour",
+        "reismehl"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 366,
+        "proteinContent": 6.0,
+        "carbohydrateContent": 80.1,
+        "fatContent": 1.4,
+        "saturatedFatContent": 0.39,
+        "fiberContent": 2.4,
+        "sugarContent": 0.1,
+        "sodiumContent": 0,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.67,
+      "portions": {
+        "cup": 158.0,
+        "tbsp": 9.9
+      },
+      "fdc_id": 169714
+    },
+    {
+      "id": "cornstarch",
+      "name": "Cornstarch",
+      "aliases": [
+        "cornstarch",
+        "corn starch",
+        "cornflour",
+        "speisestärke",
+        "maisstärke"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 381,
+        "proteinContent": 0.3,
+        "carbohydrateContent": 91.3,
+        "fatContent": 0.1,
+        "saturatedFatContent": 0.01,
+        "fiberContent": 0.9,
+        "sugarContent": 0.0,
+        "sodiumContent": 9,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.54,
+      "portions": {
+        "cup": 128.0,
+        "tbsp": 8.0,
+        "tsp": 2.7
+      },
+      "fdc_id": 169698
+    },
+    {
+      "id": "semolina",
+      "name": "Semolina, enriched",
+      "aliases": [
+        "semolina",
+        "hartweizengrieß",
+        "grieß"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 360,
+        "proteinContent": 12.7,
+        "carbohydrateContent": 72.8,
+        "fatContent": 1.1,
+        "saturatedFatContent": 0.15,
+        "fiberContent": 3.9,
+        "sugarContent": 0.0,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.71,
+      "portions": {
+        "cup": 167.0,
+        "tbsp": 10.4
+      },
+      "fdc_id": 168894
+    },
+    {
+      "id": "polenta",
+      "name": "Cornmeal, yellow, dry",
+      "aliases": [
+        "polenta",
+        "cornmeal",
+        "yellow cornmeal",
+        "maisgrieß"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 370,
+        "proteinContent": 8.1,
+        "carbohydrateContent": 79.5,
+        "fatContent": 1.8,
+        "saturatedFatContent": 0.25,
+        "fiberContent": 3.9,
+        "sugarContent": 1.6,
+        "sodiumContent": 3,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.64,
+      "portions": {
+        "cup": 152.0,
+        "tbsp": 9.5
+      },
+      "fdc_id": 169697
+    },
+    {
+      "id": "sourdough-starter",
+      "name": "Sourdough starter, active (100% hydration)",
+      "aliases": [
+        "sourdough starter",
+        "active sourdough starter",
+        "levain",
+        "sauerteig",
+        "anstellgut"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 182,
+        "proteinContent": 5.2,
+        "carbohydrateContent": 38.2,
+        "fatContent": 0.5,
+        "saturatedFatContent": 0.08,
+        "fiberContent": 1.3,
+        "sugarContent": 0.2,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.95,
+      "portions": {
+        "cup": 225.0,
+        "tbsp": 15.0
+      }
+    },
+    {
+      "id": "instant-yeast",
+      "name": "Leavening agents, yeast, baker's, active dry",
+      "aliases": [
+        "instant yeast",
+        "active dry yeast",
+        "dry yeast",
+        "baker's yeast",
+        "yeast",
+        "trockenhefe",
+        "hefe"
+      ],
+      "category": "Baking",
+      "per_100g": {
+        "calories": 325,
+        "proteinContent": 40.4,
+        "carbohydrateContent": 41.2,
+        "fatContent": 7.6,
+        "saturatedFatContent": 1.0,
+        "fiberContent": 26.9,
+        "sugarContent": 0.0,
+        "sodiumContent": 51,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.6,
+      "portions": {
+        "tbsp": 9.0,
+        "tsp": 3.0,
+        "pack": 7.0,
+        "packet": 7.0
+      },
+      "fdc_id": 175043
+    },
+    {
+      "id": "fresh-yeast",
+      "name": "Leavening agents, yeast, baker's, compressed",
+      "aliases": [
+        "fresh yeast",
+        "compressed yeast",
+        "cake yeast",
+        "frische hefe",
+        "frischhefe"
+      ],
+      "category": "Baking",
+      "per_100g": {
+        "calories": 105,
+        "proteinContent": 8.4,
+        "carbohydrateContent": 18.1,
+        "fatContent": 1.9,
+        "saturatedFatContent": 0.25,
+        "fiberContent": 8.1,
+        "sugarContent": 0.0,
+        "sodiumContent": 30,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "cube": 42.0,
+        "unit": 42.0
+      },
+      "fdc_id": 175044
+    },
+    {
+      "id": "baking-powder",
+      "name": "Leavening agents, baking powder",
+      "aliases": [
+        "baking powder",
+        "backpulver"
+      ],
+      "category": "Baking",
+      "per_100g": {
+        "calories": 53,
+        "proteinContent": 0.0,
+        "carbohydrateContent": 27.7,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.2,
+        "sugarContent": 0.0,
+        "sodiumContent": 10600,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.9,
+      "portions": {
+        "tbsp": 13.8,
+        "tsp": 4.6
+      },
+      "fdc_id": 172804
+    },
+    {
+      "id": "baking-soda",
+      "name": "Leavening agents, baking soda",
+      "aliases": [
+        "baking soda",
+        "bicarbonate of soda",
+        "natron"
+      ],
+      "category": "Baking",
+      "per_100g": {
+        "calories": 0,
+        "proteinContent": 0.0,
+        "carbohydrateContent": 0.0,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 27360,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.93,
+      "portions": {
+        "tsp": 4.6,
+        "tbsp": 13.8
+      },
+      "fdc_id": 175040
+    },
+    {
+      "id": "cocoa-powder",
+      "name": "Cocoa, dry powder, unsweetened",
+      "aliases": [
+        "cocoa powder",
+        "unsweetened cocoa",
+        "cacao powder",
+        "kakaopulver",
+        "backkakao"
+      ],
+      "category": "Baking",
+      "per_100g": {
+        "calories": 228,
+        "proteinContent": 19.6,
+        "carbohydrateContent": 57.9,
+        "fatContent": 13.7,
+        "saturatedFatContent": 8.1,
+        "fiberContent": 37.0,
+        "sugarContent": 1.8,
+        "sodiumContent": 21,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.36,
+      "portions": {
+        "cup": 86.0,
+        "tbsp": 5.4,
+        "tsp": 1.8
+      },
+      "fdc_id": 169593
+    },
+    {
+      "id": "dark-chocolate-70",
+      "name": "Chocolate, dark, 70-85% cacao solids",
+      "aliases": [
+        "dark chocolate",
+        "dark chocolate 70%",
+        "dark chocolate (70%)",
+        "bittersweet chocolate",
+        "70% chocolate",
+        "zartbitterschokolade",
+        "dunkle schokolade"
+      ],
+      "category": "Baking",
+      "per_100g": {
+        "calories": 598,
+        "proteinContent": 7.8,
+        "carbohydrateContent": 45.9,
+        "fatContent": 42.6,
+        "saturatedFatContent": 24.5,
+        "fiberContent": 10.9,
+        "sugarContent": 24.0,
+        "sodiumContent": 20,
+        "cholesterolContent": 3
+      },
+      "density_g_per_ml": 0.7,
+      "portions": {
+        "cup": 170.0,
+        "tbsp": 10.6
+      },
+      "fdc_id": 170273
+    },
+    {
+      "id": "rolled-oats",
+      "name": "Oats, rolled, dry",
+      "aliases": [
+        "rolled oats",
+        "oats",
+        "old-fashioned oats",
+        "haferflocken"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 379,
+        "proteinContent": 13.2,
+        "carbohydrateContent": 67.7,
+        "fatContent": 6.5,
+        "saturatedFatContent": 1.1,
+        "fiberContent": 10.1,
+        "sugarContent": 0.9,
+        "sodiumContent": 6,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.38,
+      "portions": {
+        "cup": 90.0,
+        "tbsp": 5.6
+      },
+      "fdc_id": 173904
+    },
+    {
+      "id": "dry-spaghetti",
+      "name": "Pasta, dry, enriched (spaghetti)",
+      "aliases": [
+        "spaghetti",
+        "dry spaghetti",
+        "dry bronze-die spaghetti",
+        "bronze-die spaghetti",
+        "pasta",
+        "dry pasta",
+        "penne",
+        "rigatoni",
+        "linguine",
+        "tagliatelle",
+        "nudeln"
+      ],
+      "category": "Pasta & Rice",
+      "per_100g": {
+        "calories": 371,
+        "proteinContent": 13.0,
+        "carbohydrateContent": 74.7,
+        "fatContent": 1.5,
+        "saturatedFatContent": 0.28,
+        "fiberContent": 3.2,
+        "sugarContent": 2.7,
+        "sodiumContent": 6,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.45,
+      "portions": {
+        "cup": 100.0
+      },
+      "fdc_id": 168927,
+      "cooked_yield_factor": 2.5
+    },
+    {
+      "id": "cooked-spaghetti",
+      "name": "Pasta, cooked, unenriched",
+      "aliases": [
+        "cooked spaghetti",
+        "cooked pasta",
+        "gekochte spaghetti",
+        "gekochte nudeln"
+      ],
+      "category": "Pasta & Rice",
+      "per_100g": {
+        "calories": 158,
+        "proteinContent": 5.8,
+        "carbohydrateContent": 30.9,
+        "fatContent": 0.93,
+        "saturatedFatContent": 0.18,
+        "fiberContent": 1.8,
+        "sugarContent": 0.56,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.6,
+      "portions": {
+        "cup": 140.0
+      },
+      "fdc_id": 168928
+    },
+    {
+      "id": "arborio-rice",
+      "name": "Rice, white, short-grain, raw",
+      "aliases": [
+        "arborio rice",
+        "carnaroli rice",
+        "risotto rice",
+        "short-grain rice",
+        "white rice",
+        "basmati rice",
+        "jasmine rice",
+        "rice",
+        "risottoreis",
+        "reis"
+      ],
+      "category": "Pasta & Rice",
+      "per_100g": {
+        "calories": 358,
+        "proteinContent": 6.5,
+        "carbohydrateContent": 79.2,
+        "fatContent": 0.52,
+        "saturatedFatContent": 0.14,
+        "fiberContent": 2.8,
+        "sugarContent": 0.1,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.83,
+      "portions": {
+        "cup": 195.0,
+        "tbsp": 12.2
+      },
+      "fdc_id": 168882,
+      "cooked_yield_factor": 2.6
+    },
+    {
+      "id": "brown-rice-raw",
+      "name": "Rice, brown, long-grain, raw",
+      "aliases": [
+        "brown rice",
+        "dry brown rice",
+        "uncooked brown rice",
+        "vollkornreis",
+        "naturreis"
+      ],
+      "category": "Pasta & Rice",
+      "per_100g": {
+        "calories": 367,
+        "proteinContent": 7.5,
+        "carbohydrateContent": 76.2,
+        "fatContent": 3.2,
+        "saturatedFatContent": 0.65,
+        "fiberContent": 3.6,
+        "sugarContent": 0.6,
+        "sodiumContent": 5,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.8,
+      "portions": {
+        "cup": 185.0
+      },
+      "fdc_id": 169703,
+      "cooked_yield_factor": 2.5
+    },
+    {
+      "id": "brown-rice-cooked",
+      "name": "Rice, brown, long-grain, cooked",
+      "aliases": [
+        "cooked brown rice",
+        "brown rice cooked",
+        "gekochter vollkornreis",
+        "gekochter naturreis"
+      ],
+      "category": "Pasta & Rice",
+      "per_100g": {
+        "calories": 123,
+        "proteinContent": 2.7,
+        "carbohydrateContent": 25.6,
+        "fatContent": 0.97,
+        "saturatedFatContent": 0.2,
+        "fiberContent": 1.6,
+        "sugarContent": 0.24,
+        "sodiumContent": 4,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.82,
+      "portions": {
+        "cup": 195.0,
+        "tbsp": 12.2
+      },
+      "fdc_id": 169704
+    },
+    {
+      "id": "white-rice-cooked",
+      "name": "Rice, white, long-grain, cooked",
+      "aliases": [
+        "cooked white rice",
+        "cooked rice",
+        "gekochter reis"
+      ],
+      "category": "Pasta & Rice",
+      "per_100g": {
+        "calories": 130,
+        "proteinContent": 2.7,
+        "carbohydrateContent": 28.2,
+        "fatContent": 0.28,
+        "saturatedFatContent": 0.08,
+        "fiberContent": 0.4,
+        "sugarContent": 0.05,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.67,
+      "portions": {
+        "cup": 158.0
+      },
+      "fdc_id": 168878
+    },
+    {
+      "id": "quinoa-raw",
+      "name": "Quinoa, uncooked",
+      "aliases": [
+        "quinoa",
+        "uncooked quinoa",
+        "dry quinoa"
+      ],
+      "category": "Pasta & Rice",
+      "per_100g": {
+        "calories": 368,
+        "proteinContent": 14.1,
+        "carbohydrateContent": 64.2,
+        "fatContent": 6.1,
+        "saturatedFatContent": 0.71,
+        "fiberContent": 7.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 5,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.72,
+      "portions": {
+        "cup": 170.0
+      },
+      "fdc_id": 168874,
+      "cooked_yield_factor": 2.8
+    },
+    {
+      "id": "quinoa-cooked",
+      "name": "Quinoa, cooked",
+      "aliases": [
+        "cooked quinoa",
+        "gekochte quinoa"
+      ],
+      "category": "Pasta & Rice",
+      "per_100g": {
+        "calories": 120,
+        "proteinContent": 4.4,
+        "carbohydrateContent": 21.3,
+        "fatContent": 1.9,
+        "saturatedFatContent": 0.23,
+        "fiberContent": 2.8,
+        "sugarContent": 0.9,
+        "sodiumContent": 7,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.78,
+      "portions": {
+        "cup": 185.0
+      },
+      "fdc_id": 168917
+    },
+    {
+      "id": "couscous-dry",
+      "name": "Couscous, dry",
+      "aliases": [
+        "couscous",
+        "dry couscous"
+      ],
+      "category": "Pasta & Rice",
+      "per_100g": {
+        "calories": 376,
+        "proteinContent": 12.8,
+        "carbohydrateContent": 77.4,
+        "fatContent": 0.64,
+        "saturatedFatContent": 0.12,
+        "fiberContent": 5.0,
+        "sugarContent": 0.1,
+        "sodiumContent": 10,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.73,
+      "portions": {
+        "cup": 173.0
+      },
+      "fdc_id": 169700,
+      "cooked_yield_factor": 2.3
+    },
+    {
+      "id": "bread-crumbs",
+      "name": "Bread crumbs, dry, plain",
+      "aliases": [
+        "breadcrumbs",
+        "bread crumbs",
+        "panko",
+        "paniermehl",
+        "semmelbrösel"
+      ],
+      "category": "Flours & Grains",
+      "per_100g": {
+        "calories": 395,
+        "proteinContent": 13.4,
+        "carbohydrateContent": 72.0,
+        "fatContent": 5.3,
+        "saturatedFatContent": 1.2,
+        "fiberContent": 4.5,
+        "sugarContent": 6.2,
+        "sodiumContent": 732,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.46,
+      "portions": {
+        "cup": 108.0,
+        "tbsp": 6.8
+      },
+      "fdc_id": 174925
+    },
+    {
+      "id": "granulated-sugar",
+      "name": "Sugars, granulated",
+      "aliases": [
+        "sugar",
+        "granulated sugar",
+        "caster sugar",
+        "white sugar",
+        "pearl sugar",
+        "zucker",
+        "feinzucker",
+        "hagelzucker"
+      ],
+      "category": "Sweeteners",
+      "per_100g": {
+        "calories": 387,
+        "proteinContent": 0.0,
+        "carbohydrateContent": 100.0,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 99.8,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.85,
+      "portions": {
+        "cup": 200.0,
+        "tbsp": 12.5,
+        "tsp": 4.2
+      },
+      "fdc_id": 169655
+    },
+    {
+      "id": "brown-sugar",
+      "name": "Sugars, brown",
+      "aliases": [
+        "brown sugar",
+        "dark brown sugar",
+        "light brown sugar",
+        "muscovado sugar",
+        "brauner zucker"
+      ],
+      "category": "Sweeteners",
+      "per_100g": {
+        "calories": 380,
+        "proteinContent": 0.1,
+        "carbohydrateContent": 98.1,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 97.0,
+        "sodiumContent": 28,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.93,
+      "portions": {
+        "cup": 220.0,
+        "tbsp": 13.8,
+        "tsp": 4.6
+      },
+      "fdc_id": 168833
+    },
+    {
+      "id": "powdered-sugar",
+      "name": "Sugars, powdered",
+      "aliases": [
+        "powdered sugar",
+        "icing sugar",
+        "confectioners sugar",
+        "puderzucker"
+      ],
+      "category": "Sweeteners",
+      "per_100g": {
+        "calories": 389,
+        "proteinContent": 0.0,
+        "carbohydrateContent": 99.8,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 97.8,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.51,
+      "portions": {
+        "cup": 120.0,
+        "tbsp": 7.5
+      },
+      "fdc_id": 169656
+    },
+    {
+      "id": "honey",
+      "name": "Honey",
+      "aliases": [
+        "honey",
+        "wildflower honey",
+        "raw honey",
+        "honig"
+      ],
+      "category": "Sweeteners",
+      "per_100g": {
+        "calories": 304,
+        "proteinContent": 0.3,
+        "carbohydrateContent": 82.4,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.2,
+        "sugarContent": 82.1,
+        "sodiumContent": 4,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.42,
+      "portions": {
+        "cup": 339.0,
+        "tbsp": 21.0,
+        "tsp": 7.0
+      },
+      "fdc_id": 169640
+    },
+    {
+      "id": "maple-syrup",
+      "name": "Syrups, maple",
+      "aliases": [
+        "maple syrup",
+        "ahornsirup"
+      ],
+      "category": "Sweeteners",
+      "per_100g": {
+        "calories": 260,
+        "proteinContent": 0.0,
+        "carbohydrateContent": 67.0,
+        "fatContent": 0.06,
+        "saturatedFatContent": 0.01,
+        "fiberContent": 0.0,
+        "sugarContent": 60.5,
+        "sodiumContent": 12,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.33,
+      "portions": {
+        "cup": 315.0,
+        "tbsp": 20.0,
+        "tsp": 6.7
+      },
+      "fdc_id": 169661
+    },
+    {
+      "id": "olive-oil",
+      "name": "Oil, olive, salad or cooking",
+      "aliases": [
+        "olive oil",
+        "extra-virgin olive oil",
+        "extra virgin olive oil",
+        "evoo",
+        "olivenöl",
+        "olivenoel"
+      ],
+      "category": "Oils & Fats",
+      "per_100g": {
+        "calories": 884,
+        "proteinContent": 0.0,
+        "carbohydrateContent": 0.0,
+        "fatContent": 100.0,
+        "saturatedFatContent": 13.8,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.916,
+      "portions": {
+        "cup": 216.0,
+        "tbsp": 13.5,
+        "tsp": 4.5,
+        "el": 13.5,
+        "tl": 4.5
+      },
+      "fdc_id": 171413
+    },
+    {
+      "id": "sesame-oil",
+      "name": "Oil, sesame, salad or cooking",
+      "aliases": [
+        "sesame oil",
+        "toasted sesame oil",
+        "sesamöl"
+      ],
+      "category": "Oils & Fats",
+      "per_100g": {
+        "calories": 884,
+        "proteinContent": 0.0,
+        "carbohydrateContent": 0.0,
+        "fatContent": 100.0,
+        "saturatedFatContent": 14.2,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 0,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.92,
+      "portions": {
+        "cup": 218.0,
+        "tbsp": 13.6,
+        "tsp": 4.5
+      },
+      "fdc_id": 171016
+    },
+    {
+      "id": "vegetable-oil",
+      "name": "Oil, sunflower / canola / neutral",
+      "aliases": [
+        "vegetable oil",
+        "neutral oil",
+        "sunflower oil",
+        "canola oil",
+        "rapeseed oil",
+        "rapsöl",
+        "sonnenblumenöl",
+        "pflanzenöl"
+      ],
+      "category": "Oils & Fats",
+      "per_100g": {
+        "calories": 884,
+        "proteinContent": 0.0,
+        "carbohydrateContent": 0.0,
+        "fatContent": 100.0,
+        "saturatedFatContent": 10.3,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 0,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.92,
+      "portions": {
+        "cup": 218.0,
+        "tbsp": 13.6,
+        "tsp": 4.5
+      },
+      "fdc_id": 171411
+    },
+    {
+      "id": "coconut-oil",
+      "name": "Oil, coconut",
+      "aliases": [
+        "coconut oil",
+        "kokosöl"
+      ],
+      "category": "Oils & Fats",
+      "per_100g": {
+        "calories": 892,
+        "proteinContent": 0.0,
+        "carbohydrateContent": 0.0,
+        "fatContent": 99.1,
+        "saturatedFatContent": 82.5,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 0,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.92,
+      "portions": {
+        "cup": 218.0,
+        "tbsp": 13.6,
+        "tsp": 4.5
+      },
+      "fdc_id": 171412
+    },
+    {
+      "id": "butter-unsalted",
+      "name": "Butter, without salt",
+      "aliases": [
+        "butter",
+        "unsalted butter",
+        "cultured butter",
+        "cold unsalted butter",
+        "butter softened",
+        "süßrahmbutter"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 717,
+        "proteinContent": 0.85,
+        "carbohydrateContent": 0.06,
+        "fatContent": 81.1,
+        "saturatedFatContent": 51.4,
+        "fiberContent": 0.0,
+        "sugarContent": 0.06,
+        "sodiumContent": 11,
+        "cholesterolContent": 215
+      },
+      "density_g_per_ml": 0.96,
+      "portions": {
+        "cup": 227.0,
+        "tbsp": 14.2,
+        "tsp": 4.7,
+        "stick": 113.0
+      },
+      "fdc_id": 173430
+    },
+    {
+      "id": "butter-salted",
+      "name": "Butter, salted",
+      "aliases": [
+        "salted butter",
+        "gesalzene butter"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 717,
+        "proteinContent": 0.85,
+        "carbohydrateContent": 0.06,
+        "fatContent": 81.1,
+        "saturatedFatContent": 51.4,
+        "fiberContent": 0.0,
+        "sugarContent": 0.06,
+        "sodiumContent": 643,
+        "cholesterolContent": 215
+      },
+      "density_g_per_ml": 0.96,
+      "portions": {
+        "cup": 227.0,
+        "tbsp": 14.2,
+        "tsp": 4.7,
+        "stick": 113.0
+      },
+      "fdc_id": 173410
+    },
+    {
+      "id": "whole-milk",
+      "name": "Milk, whole, 3.25% milkfat",
+      "aliases": [
+        "whole milk",
+        "milk",
+        "full-fat milk",
+        "vollmilch",
+        "milch"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 61,
+        "proteinContent": 3.15,
+        "carbohydrateContent": 4.8,
+        "fatContent": 3.25,
+        "saturatedFatContent": 1.87,
+        "fiberContent": 0.0,
+        "sugarContent": 5.05,
+        "sodiumContent": 43,
+        "cholesterolContent": 10
+      },
+      "density_g_per_ml": 1.03,
+      "portions": {
+        "cup": 244.0,
+        "tbsp": 15.2,
+        "tsp": 5.1
+      },
+      "fdc_id": 171265
+    },
+    {
+      "id": "skim-milk",
+      "name": "Milk, nonfat, fluid",
+      "aliases": [
+        "skim milk",
+        "nonfat milk",
+        "magermilch"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 34,
+        "proteinContent": 3.4,
+        "carbohydrateContent": 5.0,
+        "fatContent": 0.08,
+        "saturatedFatContent": 0.05,
+        "fiberContent": 0.0,
+        "sugarContent": 5.1,
+        "sodiumContent": 42,
+        "cholesterolContent": 2
+      },
+      "density_g_per_ml": 1.03,
+      "portions": {
+        "cup": 245.0,
+        "tbsp": 15.3
+      },
+      "fdc_id": 171266
+    },
+    {
+      "id": "buttermilk",
+      "name": "Milk, buttermilk, fluid, cultured, lowfat",
+      "aliases": [
+        "buttermilk",
+        "buttermilch"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 40,
+        "proteinContent": 3.3,
+        "carbohydrateContent": 4.8,
+        "fatContent": 0.88,
+        "saturatedFatContent": 0.55,
+        "fiberContent": 0.0,
+        "sugarContent": 4.8,
+        "sodiumContent": 105,
+        "cholesterolContent": 4
+      },
+      "density_g_per_ml": 1.03,
+      "portions": {
+        "cup": 245.0,
+        "tbsp": 15.3
+      },
+      "fdc_id": 171274
+    },
+    {
+      "id": "heavy-cream",
+      "name": "Cream, fluid, heavy whipping",
+      "aliases": [
+        "heavy cream",
+        "whipping cream",
+        "double cream",
+        "heavy whipping cream",
+        "cream",
+        "schlagsahne",
+        "sahne",
+        "rahm"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 340,
+        "proteinContent": 2.84,
+        "carbohydrateContent": 2.79,
+        "fatContent": 36.1,
+        "saturatedFatContent": 23.0,
+        "fiberContent": 0.0,
+        "sugarContent": 2.92,
+        "sodiumContent": 27,
+        "cholesterolContent": 114
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "cup": 238.0,
+        "tbsp": 15.0,
+        "tsp": 5.0
+      },
+      "fdc_id": 170859
+    },
+    {
+      "id": "creme-fraiche",
+      "name": "Cream, cultured, creme fraiche",
+      "aliases": [
+        "creme fraiche",
+        "crème fraîche",
+        "schmand"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 293,
+        "proteinContent": 2.3,
+        "carbohydrateContent": 2.5,
+        "fatContent": 30.0,
+        "saturatedFatContent": 19.0,
+        "fiberContent": 0.0,
+        "sugarContent": 2.5,
+        "sodiumContent": 30,
+        "cholesterolContent": 88
+      },
+      "density_g_per_ml": 1.01,
+      "portions": {
+        "cup": 240.0,
+        "tbsp": 15.0
+      }
+    },
+    {
+      "id": "sour-cream",
+      "name": "Cream, sour, cultured",
+      "aliases": [
+        "sour cream",
+        "saure sahne"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 198,
+        "proteinContent": 2.4,
+        "carbohydrateContent": 4.6,
+        "fatContent": 19.4,
+        "saturatedFatContent": 10.1,
+        "fiberContent": 0.0,
+        "sugarContent": 3.4,
+        "sodiumContent": 31,
+        "cholesterolContent": 59
+      },
+      "density_g_per_ml": 0.97,
+      "portions": {
+        "cup": 230.0,
+        "tbsp": 14.4
+      },
+      "fdc_id": 170858
+    },
+    {
+      "id": "yogurt-plain",
+      "name": "Yogurt, plain, whole milk",
+      "aliases": [
+        "yogurt",
+        "plain yogurt",
+        "natural yogurt",
+        "joghurt",
+        "naturjoghurt"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 61,
+        "proteinContent": 3.5,
+        "carbohydrateContent": 4.7,
+        "fatContent": 3.25,
+        "saturatedFatContent": 2.1,
+        "fiberContent": 0.0,
+        "sugarContent": 4.7,
+        "sodiumContent": 46,
+        "cholesterolContent": 13
+      },
+      "density_g_per_ml": 1.04,
+      "portions": {
+        "cup": 245.0,
+        "tbsp": 15.3
+      },
+      "fdc_id": 171284
+    },
+    {
+      "id": "greek-yogurt",
+      "name": "Yogurt, Greek, plain, whole milk",
+      "aliases": [
+        "greek yogurt",
+        "griechischer joghurt"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 97,
+        "proteinContent": 9.0,
+        "carbohydrateContent": 3.98,
+        "fatContent": 5.0,
+        "saturatedFatContent": 2.39,
+        "fiberContent": 0.0,
+        "sugarContent": 4.0,
+        "sodiumContent": 35,
+        "cholesterolContent": 13
+      },
+      "density_g_per_ml": 1.04,
+      "portions": {
+        "cup": 245.0,
+        "tbsp": 15.3
+      },
+      "fdc_id": 171304
+    },
+    {
+      "id": "quark",
+      "name": "Quark, lowfat (Speisequark Magerstufe)",
+      "aliases": [
+        "quark",
+        "magerquark",
+        "speisequark",
+        "curd cheese"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 67,
+        "proteinContent": 12.0,
+        "carbohydrateContent": 4.1,
+        "fatContent": 0.3,
+        "saturatedFatContent": 0.2,
+        "fiberContent": 0.0,
+        "sugarContent": 4.1,
+        "sodiumContent": 40,
+        "cholesterolContent": 2
+      },
+      "density_g_per_ml": 1.05,
+      "portions": {
+        "cup": 245.0,
+        "tbsp": 15.5
+      }
+    },
+    {
+      "id": "ricotta",
+      "name": "Cheese, ricotta, whole milk",
+      "aliases": [
+        "ricotta",
+        "fresh ricotta",
+        "whole milk ricotta"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 174,
+        "proteinContent": 11.3,
+        "carbohydrateContent": 3.04,
+        "fatContent": 13.0,
+        "saturatedFatContent": 8.3,
+        "fiberContent": 0.0,
+        "sugarContent": 0.27,
+        "sodiumContent": 84,
+        "cholesterolContent": 51
+      },
+      "density_g_per_ml": 1.04,
+      "portions": {
+        "cup": 246.0,
+        "tbsp": 15.4
+      },
+      "fdc_id": 171248
+    },
+    {
+      "id": "feta",
+      "name": "Cheese, feta",
+      "aliases": [
+        "feta",
+        "feta cheese",
+        "sheep's milk feta",
+        "sheeps milk feta",
+        "schafskäse",
+        "hirtenkäse"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 265,
+        "proteinContent": 14.2,
+        "carbohydrateContent": 3.88,
+        "fatContent": 21.5,
+        "saturatedFatContent": 13.3,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 1116,
+        "cholesterolContent": 89
+      },
+      "density_g_per_ml": 0.63,
+      "portions": {
+        "cup": 150.0,
+        "tbsp": 9.4
+      },
+      "fdc_id": 173420
+    },
+    {
+      "id": "parmigiano",
+      "name": "Cheese, parmesan, hard (Parmigiano-Reggiano)",
+      "aliases": [
+        "parmigiano-reggiano",
+        "parmigiano",
+        "parmesan",
+        "parmesan cheese",
+        "pecorino romano",
+        "grated parmesan"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 392,
+        "proteinContent": 35.8,
+        "carbohydrateContent": 3.22,
+        "fatContent": 25.8,
+        "saturatedFatContent": 16.4,
+        "fiberContent": 0.0,
+        "sugarContent": 0.8,
+        "sodiumContent": 1376,
+        "cholesterolContent": 68
+      },
+      "density_g_per_ml": 0.42,
+      "portions": {
+        "cup": 100.0,
+        "tbsp": 5.0,
+        "tsp": 1.7
+      },
+      "fdc_id": 170847
+    },
+    {
+      "id": "burrata",
+      "name": "Cheese, mozzarella / burrata, fresh, whole milk",
+      "aliases": [
+        "burrata",
+        "fresh burrata",
+        "fresh mozzarella",
+        "mozzarella"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 300,
+        "proteinContent": 22.2,
+        "carbohydrateContent": 2.2,
+        "fatContent": 22.4,
+        "saturatedFatContent": 13.2,
+        "fiberContent": 0.0,
+        "sugarContent": 1.0,
+        "sodiumContent": 486,
+        "cholesterolContent": 79
+      },
+      "density_g_per_ml": 0.95,
+      "portions": {
+        "ball": 125.0,
+        "unit": 125.0,
+        "cup": 112.0
+      },
+      "fdc_id": 170845
+    },
+    {
+      "id": "cheddar",
+      "name": "Cheese, cheddar",
+      "aliases": [
+        "cheddar",
+        "cheddar cheese",
+        "gruyere",
+        "comte",
+        "emmentaler"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 403,
+        "proteinContent": 24.9,
+        "carbohydrateContent": 1.28,
+        "fatContent": 33.1,
+        "saturatedFatContent": 18.9,
+        "fiberContent": 0.0,
+        "sugarContent": 0.52,
+        "sodiumContent": 621,
+        "cholesterolContent": 105
+      },
+      "density_g_per_ml": 0.48,
+      "portions": {
+        "cup": 113.0,
+        "slice": 28.0
+      },
+      "fdc_id": 173414
+    },
+    {
+      "id": "cream-cheese",
+      "name": "Cheese, cream",
+      "aliases": [
+        "cream cheese",
+        "frischkäse",
+        "mascarpone"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 342,
+        "proteinContent": 6.2,
+        "carbohydrateContent": 4.1,
+        "fatContent": 34.2,
+        "saturatedFatContent": 19.3,
+        "fiberContent": 0.0,
+        "sugarContent": 3.2,
+        "sodiumContent": 321,
+        "cholesterolContent": 110
+      },
+      "density_g_per_ml": 0.98,
+      "portions": {
+        "cup": 232.0,
+        "tbsp": 14.5
+      },
+      "fdc_id": 173418
+    },
+    {
+      "id": "egg",
+      "name": "Egg, whole, raw, fresh",
+      "aliases": [
+        "egg",
+        "eggs",
+        "whole egg",
+        "large egg",
+        "ei",
+        "eier"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 143,
+        "proteinContent": 12.6,
+        "carbohydrateContent": 0.72,
+        "fatContent": 9.51,
+        "saturatedFatContent": 3.13,
+        "fiberContent": 0.0,
+        "sugarContent": 0.37,
+        "sodiumContent": 142,
+        "cholesterolContent": 372
+      },
+      "density_g_per_ml": 1.03,
+      "portions": {
+        "unit": 50.0,
+        "large": 50.0,
+        "medium": 44.0,
+        "small": 38.0,
+        "extra-large": 56.0
+      },
+      "fdc_id": 171287
+    },
+    {
+      "id": "egg-yolk",
+      "name": "Egg, yolk, raw, fresh",
+      "aliases": [
+        "egg yolk",
+        "egg yolks",
+        "eigelb"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 322,
+        "proteinContent": 15.9,
+        "carbohydrateContent": 3.59,
+        "fatContent": 26.5,
+        "saturatedFatContent": 9.55,
+        "fiberContent": 0.0,
+        "sugarContent": 0.56,
+        "sodiumContent": 48,
+        "cholesterolContent": 1085
+      },
+      "density_g_per_ml": 1.03,
+      "portions": {
+        "unit": 17.0,
+        "large": 17.0
+      },
+      "fdc_id": 172184
+    },
+    {
+      "id": "egg-white",
+      "name": "Egg, white, raw, fresh",
+      "aliases": [
+        "egg white",
+        "egg whites",
+        "eiweiß"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 52,
+        "proteinContent": 10.9,
+        "carbohydrateContent": 0.73,
+        "fatContent": 0.17,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 0.71,
+        "sodiumContent": 166,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.03,
+      "portions": {
+        "unit": 33.0,
+        "large": 33.0
+      },
+      "fdc_id": 172183
+    },
+    {
+      "id": "water",
+      "name": "Water, tap, drinking",
+      "aliases": [
+        "water",
+        "warm water",
+        "cold water",
+        "lukewarm water",
+        "hot water",
+        "wasser"
+      ],
+      "category": "Liquids",
+      "per_100g": {
+        "calories": 0,
+        "proteinContent": 0.0,
+        "carbohydrateContent": 0.0,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 4,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "cup": 237.0,
+        "tbsp": 14.8,
+        "tsp": 4.9
+      },
+      "fdc_id": 173647
+    },
+    {
+      "id": "espresso",
+      "name": "Beverages, coffee, brewed, espresso",
+      "aliases": [
+        "espresso",
+        "freshly brewed espresso",
+        "coffee",
+        "brewed coffee",
+        "kaffee"
+      ],
+      "category": "Liquids",
+      "per_100g": {
+        "calories": 9,
+        "proteinContent": 0.12,
+        "carbohydrateContent": 1.67,
+        "fatContent": 0.18,
+        "saturatedFatContent": 0.09,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 14,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "cup": 240.0,
+        "tbsp": 15.0,
+        "shot": 30.0
+      },
+      "fdc_id": 171891
+    },
+    {
+      "id": "chicken-stock",
+      "name": "Soup, stock, chicken, home-prepared",
+      "aliases": [
+        "chicken stock",
+        "chicken broth",
+        "chicken or vegetable stock",
+        "hühnerbrühe",
+        "geflügelbrühe"
+      ],
+      "category": "Liquids",
+      "per_100g": {
+        "calories": 36,
+        "proteinContent": 2.5,
+        "carbohydrateContent": 3.5,
+        "fatContent": 1.2,
+        "saturatedFatContent": 0.3,
+        "fiberContent": 0.0,
+        "sugarContent": 0.4,
+        "sodiumContent": 210,
+        "cholesterolContent": 3
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "cup": 240.0,
+        "tbsp": 15.0
+      },
+      "fdc_id": 172884
+    },
+    {
+      "id": "vegetable-stock",
+      "name": "Soup, stock, vegetable",
+      "aliases": [
+        "vegetable stock",
+        "vegetable broth",
+        "veggie broth",
+        "gemüsebrühe",
+        "brühe",
+        "stock"
+      ],
+      "category": "Liquids",
+      "per_100g": {
+        "calories": 15,
+        "proteinContent": 0.6,
+        "carbohydrateContent": 2.8,
+        "fatContent": 0.2,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.2,
+        "sugarContent": 1.2,
+        "sodiumContent": 240,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "cup": 240.0,
+        "tbsp": 15.0
+      }
+    },
+    {
+      "id": "beef-stock",
+      "name": "Soup, stock, beef",
+      "aliases": [
+        "beef stock",
+        "beef broth",
+        "rinderbrühe"
+      ],
+      "category": "Liquids",
+      "per_100g": {
+        "calories": 13,
+        "proteinContent": 2.0,
+        "carbohydrateContent": 0.8,
+        "fatContent": 0.1,
+        "saturatedFatContent": 0.05,
+        "fiberContent": 0.0,
+        "sugarContent": 0.4,
+        "sodiumContent": 260,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "cup": 240.0,
+        "tbsp": 15.0
+      },
+      "fdc_id": 172883
+    },
+    {
+      "id": "coconut-milk",
+      "name": "Nuts, coconut milk, canned",
+      "aliases": [
+        "coconut milk",
+        "full-fat coconut milk",
+        "canned coconut milk",
+        "kokosmilch"
+      ],
+      "category": "Liquids",
+      "per_100g": {
+        "calories": 197,
+        "proteinContent": 2.02,
+        "carbohydrateContent": 2.81,
+        "fatContent": 21.3,
+        "saturatedFatContent": 18.9,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 13,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.01,
+      "portions": {
+        "cup": 240.0,
+        "tbsp": 15.0,
+        "can": 400.0
+      },
+      "fdc_id": 170172
+    },
+    {
+      "id": "white-wine",
+      "name": "Alcoholic beverage, wine, table, white",
+      "aliases": [
+        "white wine",
+        "dry white wine",
+        "weißwein",
+        "trockener weißwein"
+      ],
+      "category": "Liquids",
+      "per_100g": {
+        "calories": 82,
+        "proteinContent": 0.07,
+        "carbohydrateContent": 2.6,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 0.96,
+        "sodiumContent": 5,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.99,
+      "portions": {
+        "cup": 235.0,
+        "tbsp": 14.7
+      },
+      "fdc_id": 173191
+    },
+    {
+      "id": "red-wine",
+      "name": "Alcoholic beverage, wine, table, red",
+      "aliases": [
+        "red wine",
+        "dry red wine",
+        "rotwein",
+        "trockener rotwein"
+      ],
+      "category": "Liquids",
+      "per_100g": {
+        "calories": 85,
+        "proteinContent": 0.07,
+        "carbohydrateContent": 2.61,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 0.62,
+        "sodiumContent": 4,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.99,
+      "portions": {
+        "cup": 235.0,
+        "tbsp": 14.7
+      },
+      "fdc_id": 173190
+    },
+    {
+      "id": "mirin",
+      "name": "Mirin (sweet Japanese rice wine)",
+      "aliases": [
+        "mirin",
+        "sweet rice wine"
+      ],
+      "category": "Sauces & Condiments",
+      "per_100g": {
+        "calories": 226,
+        "proteinContent": 0.2,
+        "carbohydrateContent": 43.2,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 42.0,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.15,
+      "portions": {
+        "tbsp": 17.0,
+        "tsp": 5.7,
+        "cup": 270.0
+      }
+    },
+    {
+      "id": "tamari",
+      "name": "Soy sauce made from soy (tamari)",
+      "aliases": [
+        "tamari",
+        "soy sauce",
+        "sojasauce",
+        "shoyu"
+      ],
+      "category": "Sauces & Condiments",
+      "per_100g": {
+        "calories": 60,
+        "proteinContent": 10.5,
+        "carbohydrateContent": 5.57,
+        "fatContent": 0.1,
+        "saturatedFatContent": 0.01,
+        "fiberContent": 0.8,
+        "sugarContent": 1.7,
+        "sodiumContent": 5586,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.18,
+      "portions": {
+        "tbsp": 18.0,
+        "tsp": 6.0,
+        "cup": 280.0
+      },
+      "fdc_id": 174278
+    },
+    {
+      "id": "white-miso",
+      "name": "Miso, white (shiro miso)",
+      "aliases": [
+        "white miso",
+        "white miso paste",
+        "miso paste",
+        "miso",
+        "shiro miso",
+        "misopaste"
+      ],
+      "category": "Sauces & Condiments",
+      "per_100g": {
+        "calories": 199,
+        "proteinContent": 11.7,
+        "carbohydrateContent": 26.5,
+        "fatContent": 6.0,
+        "saturatedFatContent": 0.9,
+        "fiberContent": 5.4,
+        "sugarContent": 6.2,
+        "sodiumContent": 3728,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.15,
+      "portions": {
+        "tbsp": 17.0,
+        "tsp": 5.7,
+        "cup": 275.0
+      },
+      "fdc_id": 172442
+    },
+    {
+      "id": "vinegar",
+      "name": "Vinegar, cider / white wine",
+      "aliases": [
+        "vinegar",
+        "apple cider vinegar",
+        "white wine vinegar",
+        "red wine vinegar",
+        "essig",
+        "apfelessig"
+      ],
+      "category": "Sauces & Condiments",
+      "per_100g": {
+        "calories": 21,
+        "proteinContent": 0.0,
+        "carbohydrateContent": 0.93,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 0.4,
+        "sodiumContent": 5,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.01,
+      "portions": {
+        "tbsp": 15.0,
+        "tsp": 5.0,
+        "cup": 240.0
+      },
+      "fdc_id": 173469
+    },
+    {
+      "id": "balsamic-vinegar",
+      "name": "Vinegar, balsamic",
+      "aliases": [
+        "balsamic vinegar",
+        "balsamico"
+      ],
+      "category": "Sauces & Condiments",
+      "per_100g": {
+        "calories": 88,
+        "proteinContent": 0.49,
+        "carbohydrateContent": 17.0,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 14.9,
+        "sodiumContent": 23,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.08,
+      "portions": {
+        "tbsp": 16.0,
+        "tsp": 5.3
+      },
+      "fdc_id": 172237
+    },
+    {
+      "id": "dijon-mustard",
+      "name": "Mustard, prepared, yellow / dijon",
+      "aliases": [
+        "mustard",
+        "dijon mustard",
+        "senf",
+        "dijonsenf"
+      ],
+      "category": "Sauces & Condiments",
+      "per_100g": {
+        "calories": 66,
+        "proteinContent": 3.7,
+        "carbohydrateContent": 5.8,
+        "fatContent": 3.3,
+        "saturatedFatContent": 0.2,
+        "fiberContent": 4.0,
+        "sugarContent": 0.9,
+        "sodiumContent": 1120,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.05,
+      "portions": {
+        "tbsp": 15.0,
+        "tsp": 5.0
+      },
+      "fdc_id": 172234
+    },
+    {
+      "id": "tahini",
+      "name": "Seeds, sesame butter, tahini",
+      "aliases": [
+        "tahini",
+        "sesame paste",
+        "sesammus"
+      ],
+      "category": "Sauces & Condiments",
+      "per_100g": {
+        "calories": 595,
+        "proteinContent": 17.0,
+        "carbohydrateContent": 21.2,
+        "fatContent": 53.8,
+        "saturatedFatContent": 7.5,
+        "fiberContent": 9.3,
+        "sugarContent": 0.5,
+        "sodiumContent": 115,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.01,
+      "portions": {
+        "tbsp": 15.0,
+        "tsp": 5.0,
+        "cup": 240.0
+      },
+      "fdc_id": 170189
+    },
+    {
+      "id": "peanut-butter",
+      "name": "Peanut butter, smooth",
+      "aliases": [
+        "peanut butter",
+        "erdnussbutter",
+        "erdnussmus"
+      ],
+      "category": "Sauces & Condiments",
+      "per_100g": {
+        "calories": 588,
+        "proteinContent": 25.1,
+        "carbohydrateContent": 20.0,
+        "fatContent": 50.4,
+        "saturatedFatContent": 10.3,
+        "fiberContent": 6.0,
+        "sugarContent": 9.2,
+        "sodiumContent": 459,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.09,
+      "portions": {
+        "tbsp": 16.0,
+        "tsp": 5.3,
+        "cup": 258.0
+      },
+      "fdc_id": 172470
+    },
+    {
+      "id": "ground-beef-85",
+      "name": "Beef, ground, 85% lean meat / 15% fat, raw",
+      "aliases": [
+        "ground beef",
+        "minced beef",
+        "beef mince",
+        "rinderhack",
+        "rinderhackfleisch",
+        "hackfleisch"
+      ],
+      "category": "Meat & Protein",
+      "per_100g": {
+        "calories": 215,
+        "proteinContent": 18.6,
+        "carbohydrateContent": 0.0,
+        "fatContent": 15.0,
+        "saturatedFatContent": 5.8,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 66,
+        "cholesterolContent": 68
+      },
+      "density_g_per_ml": 0.95,
+      "portions": {
+        "cup": 225.0
+      },
+      "fdc_id": 174036
+    },
+    {
+      "id": "whole-chicken",
+      "name": "Chicken, broilers or fryers, meat and skin, raw",
+      "aliases": [
+        "whole chicken",
+        "whole free-range chicken",
+        "chicken",
+        "roasting chicken",
+        "hähnchen",
+        "ganzes hähnchen"
+      ],
+      "category": "Meat & Protein",
+      "per_100g": {
+        "calories": 215,
+        "proteinContent": 18.6,
+        "carbohydrateContent": 0.0,
+        "fatContent": 15.1,
+        "saturatedFatContent": 4.3,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 70,
+        "cholesterolContent": 75
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "unit": 1500.0
+      },
+      "fdc_id": 171077,
+      "cooked_yield_factor": 0.75
+    },
+    {
+      "id": "chicken-breast",
+      "name": "Chicken, breast, meat only, raw",
+      "aliases": [
+        "chicken breast",
+        "hähnchenbrust"
+      ],
+      "category": "Meat & Protein",
+      "per_100g": {
+        "calories": 120,
+        "proteinContent": 22.5,
+        "carbohydrateContent": 0.0,
+        "fatContent": 2.6,
+        "saturatedFatContent": 0.56,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 45,
+        "cholesterolContent": 73
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "unit": 174.0
+      },
+      "fdc_id": 171077,
+      "cooked_yield_factor": 0.78
+    },
+    {
+      "id": "pork-shoulder",
+      "name": "Pork, fresh, shoulder, raw",
+      "aliases": [
+        "pork shoulder",
+        "pork",
+        "schweineschulter",
+        "schweinefleisch"
+      ],
+      "category": "Meat & Protein",
+      "per_100g": {
+        "calories": 230,
+        "proteinContent": 17.5,
+        "carbohydrateContent": 0.0,
+        "fatContent": 17.4,
+        "saturatedFatContent": 6.2,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 62,
+        "cholesterolContent": 68
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {},
+      "fdc_id": 167820,
+      "cooked_yield_factor": 0.72
+    },
+    {
+      "id": "bacon",
+      "name": "Pork, cured, bacon, raw",
+      "aliases": [
+        "bacon",
+        "pancetta",
+        "guanciale",
+        "speck",
+        "durchwachsener speck"
+      ],
+      "category": "Meat & Protein",
+      "per_100g": {
+        "calories": 417,
+        "proteinContent": 12.6,
+        "carbohydrateContent": 1.3,
+        "fatContent": 39.7,
+        "saturatedFatContent": 13.0,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 662,
+        "cholesterolContent": 66
+      },
+      "density_g_per_ml": 0.95,
+      "portions": {
+        "slice": 28.0
+      },
+      "fdc_id": 168322,
+      "cooked_yield_factor": 0.45
+    },
+    {
+      "id": "salmon",
+      "name": "Fish, salmon, Atlantic, raw",
+      "aliases": [
+        "salmon",
+        "salmon fillet",
+        "lachs",
+        "lachsfilet"
+      ],
+      "category": "Seafood",
+      "per_100g": {
+        "calories": 208,
+        "proteinContent": 20.4,
+        "carbohydrateContent": 0.0,
+        "fatContent": 13.4,
+        "saturatedFatContent": 3.1,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 59,
+        "cholesterolContent": 55
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "fillet": 170.0
+      },
+      "fdc_id": 175167,
+      "cooked_yield_factor": 0.82
+    },
+    {
+      "id": "cod",
+      "name": "Fish, cod, Atlantic, raw",
+      "aliases": [
+        "cod",
+        "cod fillet",
+        "kabeljau"
+      ],
+      "category": "Seafood",
+      "per_100g": {
+        "calories": 82,
+        "proteinContent": 17.8,
+        "carbohydrateContent": 0.0,
+        "fatContent": 0.67,
+        "saturatedFatContent": 0.13,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 54,
+        "cholesterolContent": 43
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "fillet": 170.0
+      },
+      "fdc_id": 171955,
+      "cooked_yield_factor": 0.8
+    },
+    {
+      "id": "shrimp",
+      "name": "Crustaceans, shrimp, raw",
+      "aliases": [
+        "shrimp",
+        "prawns",
+        "garnelen"
+      ],
+      "category": "Seafood",
+      "per_100g": {
+        "calories": 85,
+        "proteinContent": 20.1,
+        "carbohydrateContent": 0.0,
+        "fatContent": 0.51,
+        "saturatedFatContent": 0.1,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 119,
+        "cholesterolContent": 161
+      },
+      "density_g_per_ml": 0.95,
+      "portions": {
+        "unit": 10.0
+      },
+      "fdc_id": 175179,
+      "cooked_yield_factor": 0.8
+    },
+    {
+      "id": "tofu-extra-firm",
+      "name": "Tofu, raw, firm",
+      "aliases": [
+        "tofu",
+        "extra-firm tofu",
+        "firm tofu",
+        "tofu natur"
+      ],
+      "category": "Meat & Protein",
+      "per_100g": {
+        "calories": 144,
+        "proteinContent": 15.8,
+        "carbohydrateContent": 4.3,
+        "fatContent": 8.7,
+        "saturatedFatContent": 1.3,
+        "fiberContent": 2.3,
+        "sugarContent": 0.6,
+        "sodiumContent": 14,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.06,
+      "portions": {
+        "cup": 252.0,
+        "block": 400.0
+      },
+      "fdc_id": 172475
+    },
+    {
+      "id": "lentils-dry",
+      "name": "Lentils, raw",
+      "aliases": [
+        "lentils",
+        "dry lentils",
+        "brown lentils",
+        "green lentils",
+        "red lentils",
+        "linsen"
+      ],
+      "category": "Legumes",
+      "per_100g": {
+        "calories": 352,
+        "proteinContent": 24.6,
+        "carbohydrateContent": 63.4,
+        "fatContent": 1.06,
+        "saturatedFatContent": 0.15,
+        "fiberContent": 10.7,
+        "sugarContent": 2.0,
+        "sodiumContent": 6,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.81,
+      "portions": {
+        "cup": 192.0
+      },
+      "fdc_id": 172420,
+      "cooked_yield_factor": 2.5
+    },
+    {
+      "id": "lentils-cooked",
+      "name": "Lentils, mature seeds, cooked",
+      "aliases": [
+        "cooked lentils",
+        "gekochte linsen"
+      ],
+      "category": "Legumes",
+      "per_100g": {
+        "calories": 116,
+        "proteinContent": 9.0,
+        "carbohydrateContent": 20.1,
+        "fatContent": 0.38,
+        "saturatedFatContent": 0.05,
+        "fiberContent": 7.9,
+        "sugarContent": 1.8,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.84,
+      "portions": {
+        "cup": 198.0
+      },
+      "fdc_id": 172421
+    },
+    {
+      "id": "chickpeas-cooked",
+      "name": "Chickpeas, cooked, drained",
+      "aliases": [
+        "chickpeas",
+        "garbanzo beans",
+        "cooked chickpeas",
+        "canned chickpeas",
+        "kichererbsen"
+      ],
+      "category": "Legumes",
+      "per_100g": {
+        "calories": 164,
+        "proteinContent": 8.9,
+        "carbohydrateContent": 27.4,
+        "fatContent": 2.6,
+        "saturatedFatContent": 0.27,
+        "fiberContent": 7.6,
+        "sugarContent": 4.8,
+        "sodiumContent": 7,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.7,
+      "portions": {
+        "cup": 164.0,
+        "can": 240.0
+      },
+      "fdc_id": 173757
+    },
+    {
+      "id": "black-beans-cooked",
+      "name": "Beans, black, cooked",
+      "aliases": [
+        "black beans",
+        "cooked black beans",
+        "schwarze bohnen"
+      ],
+      "category": "Legumes",
+      "per_100g": {
+        "calories": 132,
+        "proteinContent": 8.9,
+        "carbohydrateContent": 23.7,
+        "fatContent": 0.54,
+        "saturatedFatContent": 0.14,
+        "fiberContent": 8.7,
+        "sugarContent": 0.3,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.73,
+      "portions": {
+        "cup": 172.0,
+        "can": 240.0
+      },
+      "fdc_id": 173735
+    },
+    {
+      "id": "crushed-tomatoes",
+      "name": "Tomatoes, crushed, canned",
+      "aliases": [
+        "crushed tomatoes",
+        "san marzano tomatoes",
+        "crushed san marzano tomatoes",
+        "canned tomatoes",
+        "passata",
+        "diced tomatoes",
+        "passierte tomaten",
+        "dosentomaten"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 32,
+        "proteinContent": 1.6,
+        "carbohydrateContent": 7.3,
+        "fatContent": 0.28,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 1.9,
+        "sugarContent": 4.4,
+        "sodiumContent": 180,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.02,
+      "portions": {
+        "cup": 242.0,
+        "can": 400.0,
+        "tbsp": 15.0
+      },
+      "fdc_id": 170501
+    },
+    {
+      "id": "tomato-paste",
+      "name": "Tomato products, canned, paste",
+      "aliases": [
+        "tomato paste",
+        "tomato puree",
+        "double concentrated tomato paste",
+        "tomatenmark"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 82,
+        "proteinContent": 4.3,
+        "carbohydrateContent": 18.9,
+        "fatContent": 0.47,
+        "saturatedFatContent": 0.09,
+        "fiberContent": 4.1,
+        "sugarContent": 12.2,
+        "sodiumContent": 59,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.08,
+      "portions": {
+        "tbsp": 16.0,
+        "tsp": 5.3,
+        "cup": 262.0
+      },
+      "fdc_id": 170460
+    },
+    {
+      "id": "tomato-fresh",
+      "name": "Tomatoes, red, ripe, raw",
+      "aliases": [
+        "tomato",
+        "tomatoes",
+        "fresh tomato",
+        "cherry tomatoes",
+        "tomate",
+        "tomaten"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 18,
+        "proteinContent": 0.88,
+        "carbohydrateContent": 3.89,
+        "fatContent": 0.2,
+        "saturatedFatContent": 0.03,
+        "fiberContent": 1.2,
+        "sugarContent": 2.63,
+        "sodiumContent": 5,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.76,
+      "portions": {
+        "unit": 123.0,
+        "medium": 123.0,
+        "large": 182.0,
+        "small": 91.0,
+        "cup": 180.0
+      },
+      "fdc_id": 170457
+    },
+    {
+      "id": "yellow-onion",
+      "name": "Onions, raw",
+      "aliases": [
+        "onion",
+        "yellow onion",
+        "onions",
+        "white onion",
+        "red onion",
+        "zwiebel",
+        "zwiebeln"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 40,
+        "proteinContent": 1.1,
+        "carbohydrateContent": 9.34,
+        "fatContent": 0.1,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 1.7,
+        "sugarContent": 4.24,
+        "sodiumContent": 4,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.68,
+      "portions": {
+        "unit": 110.0,
+        "medium": 110.0,
+        "large": 150.0,
+        "small": 70.0,
+        "cup": 160.0
+      },
+      "fdc_id": 170000
+    },
+    {
+      "id": "shallot",
+      "name": "Shallots, raw",
+      "aliases": [
+        "shallot",
+        "shallots",
+        "schalotte",
+        "schalotten"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 72,
+        "proteinContent": 2.5,
+        "carbohydrateContent": 16.8,
+        "fatContent": 0.1,
+        "saturatedFatContent": 0.02,
+        "fiberContent": 3.2,
+        "sugarContent": 7.87,
+        "sodiumContent": 12,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.68,
+      "portions": {
+        "unit": 35.0,
+        "medium": 35.0,
+        "large": 45.0,
+        "small": 25.0,
+        "tbsp": 10.0
+      },
+      "fdc_id": 170499
+    },
+    {
+      "id": "scallion",
+      "name": "Onions, spring or scallions, raw",
+      "aliases": [
+        "scallion",
+        "scallions",
+        "green onion",
+        "green onions",
+        "spring onion",
+        "frühlingszwiebel",
+        "lauchzwiebel"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 32,
+        "proteinContent": 1.83,
+        "carbohydrateContent": 7.34,
+        "fatContent": 0.19,
+        "saturatedFatContent": 0.03,
+        "fiberContent": 2.6,
+        "sugarContent": 2.33,
+        "sodiumContent": 16,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.42,
+      "portions": {
+        "unit": 15.0,
+        "stalk": 15.0,
+        "cup": 100.0
+      },
+      "fdc_id": 170005
+    },
+    {
+      "id": "garlic",
+      "name": "Garlic, raw",
+      "aliases": [
+        "garlic",
+        "garlic cloves",
+        "clove garlic",
+        "knoblauch",
+        "knoblauchzehe"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 149,
+        "proteinContent": 6.36,
+        "carbohydrateContent": 33.1,
+        "fatContent": 0.5,
+        "saturatedFatContent": 0.09,
+        "fiberContent": 2.1,
+        "sugarContent": 1.0,
+        "sodiumContent": 17,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.58,
+      "portions": {
+        "clove": 3.0,
+        "unit": 3.0,
+        "head": 45.0,
+        "tbsp": 8.5,
+        "tsp": 2.8
+      },
+      "fdc_id": 169230
+    },
+    {
+      "id": "red-bell-pepper",
+      "name": "Peppers, sweet, red, raw",
+      "aliases": [
+        "red bell pepper",
+        "bell pepper",
+        "sweet pepper",
+        "red pepper",
+        "paprika",
+        "rote paprika"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 31,
+        "proteinContent": 0.99,
+        "carbohydrateContent": 6.03,
+        "fatContent": 0.3,
+        "saturatedFatContent": 0.03,
+        "fiberContent": 2.1,
+        "sugarContent": 4.2,
+        "sodiumContent": 4,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.63,
+      "portions": {
+        "unit": 119.0,
+        "medium": 119.0,
+        "large": 164.0,
+        "small": 74.0,
+        "cup": 149.0
+      },
+      "fdc_id": 170108
+    },
+    {
+      "id": "carrot",
+      "name": "Carrots, raw",
+      "aliases": [
+        "carrot",
+        "carrots",
+        "karotte",
+        "karotten",
+        "möhre",
+        "möhren"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 41,
+        "proteinContent": 0.93,
+        "carbohydrateContent": 9.58,
+        "fatContent": 0.24,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 2.8,
+        "sugarContent": 4.74,
+        "sodiumContent": 69,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.54,
+      "portions": {
+        "unit": 61.0,
+        "medium": 61.0,
+        "large": 72.0,
+        "small": 50.0,
+        "cup": 128.0
+      },
+      "fdc_id": 170393
+    },
+    {
+      "id": "celery",
+      "name": "Celery, raw",
+      "aliases": [
+        "celery",
+        "celery stalk",
+        "celery stalks",
+        "staudensellerie",
+        "selleriestange"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 14,
+        "proteinContent": 0.69,
+        "carbohydrateContent": 2.97,
+        "fatContent": 0.17,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 1.6,
+        "sugarContent": 1.34,
+        "sodiumContent": 80,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.43,
+      "portions": {
+        "stalk": 40.0,
+        "unit": 40.0,
+        "medium": 40.0,
+        "cup": 101.0
+      },
+      "fdc_id": 169988
+    },
+    {
+      "id": "butternut-squash",
+      "name": "Squash, winter, butternut, raw",
+      "aliases": [
+        "butternut squash",
+        "butternut",
+        "butternusskürbis",
+        "kürbis"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 45,
+        "proteinContent": 1.0,
+        "carbohydrateContent": 11.7,
+        "fatContent": 0.1,
+        "saturatedFatContent": 0.02,
+        "fiberContent": 2.0,
+        "sugarContent": 2.2,
+        "sodiumContent": 4,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.59,
+      "portions": {
+        "cup": 140.0,
+        "unit": 1000.0
+      },
+      "fdc_id": 169295
+    },
+    {
+      "id": "broccolini",
+      "name": "Broccoli / broccolini, raw",
+      "aliases": [
+        "broccolini",
+        "baby broccoli",
+        "broccoli",
+        "brokkoli"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 35,
+        "proteinContent": 2.82,
+        "carbohydrateContent": 6.64,
+        "fatContent": 0.37,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 2.6,
+        "sugarContent": 1.7,
+        "sodiumContent": 33,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.38,
+      "portions": {
+        "cup": 91.0,
+        "bunch": 225.0
+      },
+      "fdc_id": 170379
+    },
+    {
+      "id": "eggplant",
+      "name": "Eggplant, raw",
+      "aliases": [
+        "eggplant",
+        "eggplants",
+        "japanese eggplant",
+        "japanese eggplants",
+        "aubergine",
+        "auberginen"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 25,
+        "proteinContent": 0.98,
+        "carbohydrateContent": 5.88,
+        "fatContent": 0.18,
+        "saturatedFatContent": 0.03,
+        "fiberContent": 3.0,
+        "sugarContent": 3.53,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.35,
+      "portions": {
+        "unit": 200.0,
+        "small": 140.0,
+        "medium": 200.0,
+        "large": 300.0,
+        "cup": 82.0
+      },
+      "fdc_id": 169228
+    },
+    {
+      "id": "ginger",
+      "name": "Ginger root, raw",
+      "aliases": [
+        "ginger",
+        "fresh ginger",
+        "ginger root",
+        "ingwer"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 80,
+        "proteinContent": 1.82,
+        "carbohydrateContent": 17.8,
+        "fatContent": 0.75,
+        "saturatedFatContent": 0.2,
+        "fiberContent": 2.0,
+        "sugarContent": 1.7,
+        "sodiumContent": 13,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.41,
+      "portions": {
+        "tbsp": 6.0,
+        "tsp": 2.0,
+        "cup": 96.0
+      },
+      "fdc_id": 169231
+    },
+    {
+      "id": "potato",
+      "name": "Potatoes, flesh and skin, raw",
+      "aliases": [
+        "potato",
+        "potatoes",
+        "kartoffel",
+        "kartoffeln"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 77,
+        "proteinContent": 2.0,
+        "carbohydrateContent": 17.5,
+        "fatContent": 0.09,
+        "saturatedFatContent": 0.03,
+        "fiberContent": 2.2,
+        "sugarContent": 0.78,
+        "sodiumContent": 6,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.64,
+      "portions": {
+        "unit": 173.0,
+        "medium": 173.0,
+        "large": 299.0,
+        "small": 148.0
+      },
+      "fdc_id": 170026
+    },
+    {
+      "id": "sweet-potato",
+      "name": "Sweet potato, raw",
+      "aliases": [
+        "sweet potato",
+        "sweet potatoes",
+        "süßkartoffel"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 86,
+        "proteinContent": 1.57,
+        "carbohydrateContent": 20.1,
+        "fatContent": 0.05,
+        "saturatedFatContent": 0.02,
+        "fiberContent": 3.0,
+        "sugarContent": 4.18,
+        "sodiumContent": 55,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.56,
+      "portions": {
+        "unit": 130.0,
+        "medium": 130.0
+      },
+      "fdc_id": 168482
+    },
+    {
+      "id": "spinach",
+      "name": "Spinach, raw",
+      "aliases": [
+        "spinach",
+        "baby spinach",
+        "spinat"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 23,
+        "proteinContent": 2.86,
+        "carbohydrateContent": 3.63,
+        "fatContent": 0.39,
+        "saturatedFatContent": 0.06,
+        "fiberContent": 2.2,
+        "sugarContent": 0.42,
+        "sodiumContent": 79,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.13,
+      "portions": {
+        "cup": 30.0
+      },
+      "fdc_id": 168462
+    },
+    {
+      "id": "zucchini",
+      "name": "Squash, summer, zucchini, raw",
+      "aliases": [
+        "zucchini",
+        "courgette"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 17,
+        "proteinContent": 1.21,
+        "carbohydrateContent": 3.11,
+        "fatContent": 0.32,
+        "saturatedFatContent": 0.08,
+        "fiberContent": 1.0,
+        "sugarContent": 2.5,
+        "sodiumContent": 8,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.48,
+      "portions": {
+        "unit": 196.0,
+        "medium": 196.0,
+        "cup": 113.0
+      },
+      "fdc_id": 169291
+    },
+    {
+      "id": "mushrooms",
+      "name": "Mushrooms, white, raw",
+      "aliases": [
+        "mushrooms",
+        "button mushrooms",
+        "cremini mushrooms",
+        "champignons",
+        "pilze"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 22,
+        "proteinContent": 3.09,
+        "carbohydrateContent": 3.26,
+        "fatContent": 0.34,
+        "saturatedFatContent": 0.05,
+        "fiberContent": 1.0,
+        "sugarContent": 1.98,
+        "sodiumContent": 5,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.3,
+      "portions": {
+        "cup": 70.0,
+        "unit": 18.0
+      },
+      "fdc_id": 169251
+    },
+    {
+      "id": "cucumber",
+      "name": "Cucumber, with peel, raw",
+      "aliases": [
+        "cucumber",
+        "gurke"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 15,
+        "proteinContent": 0.65,
+        "carbohydrateContent": 3.63,
+        "fatContent": 0.11,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 0.5,
+        "sugarContent": 1.67,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.44,
+      "portions": {
+        "unit": 301.0,
+        "cup": 104.0
+      },
+      "fdc_id": 168409
+    },
+    {
+      "id": "cabbage",
+      "name": "Cabbage, raw",
+      "aliases": [
+        "cabbage",
+        "green cabbage",
+        "white cabbage",
+        "weißkohl",
+        "kohl"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 25,
+        "proteinContent": 1.28,
+        "carbohydrateContent": 5.8,
+        "fatContent": 0.1,
+        "saturatedFatContent": 0.03,
+        "fiberContent": 2.5,
+        "sugarContent": 3.2,
+        "sodiumContent": 18,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.38,
+      "portions": {
+        "cup": 89.0
+      },
+      "fdc_id": 169975
+    },
+    {
+      "id": "avocado",
+      "name": "Avocados, raw",
+      "aliases": [
+        "avocado",
+        "avocados"
+      ],
+      "category": "Fruits",
+      "per_100g": {
+        "calories": 160,
+        "proteinContent": 2.0,
+        "carbohydrateContent": 8.53,
+        "fatContent": 14.7,
+        "saturatedFatContent": 2.13,
+        "fiberContent": 6.7,
+        "sugarContent": 0.66,
+        "sodiumContent": 7,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.63,
+      "portions": {
+        "unit": 150.0,
+        "medium": 150.0,
+        "cup": 150.0
+      },
+      "fdc_id": 171705
+    },
+    {
+      "id": "capers",
+      "name": "Capers, canned",
+      "aliases": [
+        "capers",
+        "drained capers",
+        "kapern"
+      ],
+      "category": "Sauces & Condiments",
+      "per_100g": {
+        "calories": 23,
+        "proteinContent": 2.36,
+        "carbohydrateContent": 4.89,
+        "fatContent": 0.86,
+        "saturatedFatContent": 0.23,
+        "fiberContent": 3.2,
+        "sugarContent": 0.41,
+        "sodiumContent": 2348,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.58,
+      "portions": {
+        "tbsp": 8.6,
+        "tsp": 2.9
+      },
+      "fdc_id": 172238
+    },
+    {
+      "id": "lemon",
+      "name": "Lemons, raw, without peel",
+      "aliases": [
+        "lemon",
+        "lemons",
+        "zitrone",
+        "zitronen"
+      ],
+      "category": "Fruits",
+      "per_100g": {
+        "calories": 29,
+        "proteinContent": 1.1,
+        "carbohydrateContent": 9.32,
+        "fatContent": 0.3,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 2.8,
+        "sugarContent": 2.5,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "unit": 84.0,
+        "medium": 84.0,
+        "large": 108.0,
+        "small": 58.0,
+        "wedge": 14.0
+      },
+      "fdc_id": 167746
+    },
+    {
+      "id": "meyer-lemon",
+      "name": "Lemons, Meyer, raw (whole scrubbed)",
+      "aliases": [
+        "meyer lemon",
+        "meyer lemons",
+        "organic meyer lemon",
+        "organic meyer lemons"
+      ],
+      "category": "Fruits",
+      "per_100g": {
+        "calories": 29,
+        "proteinContent": 1.1,
+        "carbohydrateContent": 9.3,
+        "fatContent": 0.3,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 2.8,
+        "sugarContent": 2.5,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "unit": 70.0,
+        "medium": 70.0
+      }
+    },
+    {
+      "id": "preserved-lemon-rind",
+      "name": "Preserved lemon peel / rind, cured in salt",
+      "aliases": [
+        "preserved lemon rind",
+        "preserved lemon",
+        "preserved lemon peel",
+        "salzzitrone"
+      ],
+      "category": "Sauces & Condiments",
+      "per_100g": {
+        "calories": 47,
+        "proteinContent": 1.5,
+        "carbohydrateContent": 16.0,
+        "fatContent": 0.3,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 10.6,
+        "sugarContent": 2.5,
+        "sodiumContent": 2200,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.6,
+      "portions": {
+        "tbsp": 9.0,
+        "tsp": 3.0
+      }
+    },
+    {
+      "id": "orange-zest",
+      "name": "Orange peel, raw",
+      "aliases": [
+        "orange zest",
+        "grated orange zest",
+        "orange peel",
+        "orangenschale",
+        "orangenabrieb"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 97,
+        "proteinContent": 1.5,
+        "carbohydrateContent": 25.0,
+        "fatContent": 0.2,
+        "saturatedFatContent": 0.02,
+        "fiberContent": 10.6,
+        "sugarContent": 0.0,
+        "sodiumContent": 3,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.41,
+      "portions": {
+        "tbsp": 6.0,
+        "tsp": 2.0
+      },
+      "fdc_id": 169103
+    },
+    {
+      "id": "lemon-zest",
+      "name": "Lemon peel, raw",
+      "aliases": [
+        "lemon zest",
+        "zitronenschale",
+        "zitronenabrieb"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 47,
+        "proteinContent": 1.5,
+        "carbohydrateContent": 16.0,
+        "fatContent": 0.3,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 10.6,
+        "sugarContent": 4.17,
+        "sodiumContent": 6,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.41,
+      "portions": {
+        "tbsp": 6.0,
+        "tsp": 2.0
+      },
+      "fdc_id": 167749
+    },
+    {
+      "id": "lime",
+      "name": "Limes, raw",
+      "aliases": [
+        "lime",
+        "limes",
+        "lime wedges",
+        "limette"
+      ],
+      "category": "Fruits",
+      "per_100g": {
+        "calories": 30,
+        "proteinContent": 0.7,
+        "carbohydrateContent": 10.5,
+        "fatContent": 0.2,
+        "saturatedFatContent": 0.02,
+        "fiberContent": 2.8,
+        "sugarContent": 1.69,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.0,
+      "portions": {
+        "unit": 67.0,
+        "wedge": 11.0
+      },
+      "fdc_id": 168155
+    },
+    {
+      "id": "plum",
+      "name": "Plums, raw",
+      "aliases": [
+        "plum",
+        "plums",
+        "ripe plums",
+        "pflaume",
+        "pflaumen",
+        "zwetschge"
+      ],
+      "category": "Fruits",
+      "per_100g": {
+        "calories": 46,
+        "proteinContent": 0.7,
+        "carbohydrateContent": 11.4,
+        "fatContent": 0.28,
+        "saturatedFatContent": 0.02,
+        "fiberContent": 1.4,
+        "sugarContent": 9.92,
+        "sodiumContent": 0,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.7,
+      "portions": {
+        "unit": 66.0,
+        "medium": 66.0,
+        "large": 85.0,
+        "small": 50.0
+      },
+      "fdc_id": 169949
+    },
+    {
+      "id": "apple",
+      "name": "Apples, raw, with skin",
+      "aliases": [
+        "apple",
+        "apples",
+        "apfel",
+        "äpfel"
+      ],
+      "category": "Fruits",
+      "per_100g": {
+        "calories": 52,
+        "proteinContent": 0.26,
+        "carbohydrateContent": 13.8,
+        "fatContent": 0.17,
+        "saturatedFatContent": 0.03,
+        "fiberContent": 2.4,
+        "sugarContent": 10.4,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.53,
+      "portions": {
+        "unit": 182.0,
+        "medium": 182.0
+      },
+      "fdc_id": 171688
+    },
+    {
+      "id": "banana",
+      "name": "Bananas, raw",
+      "aliases": [
+        "banana",
+        "bananas",
+        "banane"
+      ],
+      "category": "Fruits",
+      "per_100g": {
+        "calories": 89,
+        "proteinContent": 1.09,
+        "carbohydrateContent": 22.8,
+        "fatContent": 0.33,
+        "saturatedFatContent": 0.11,
+        "fiberContent": 2.6,
+        "sugarContent": 12.2,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.63,
+      "portions": {
+        "unit": 118.0,
+        "medium": 118.0
+      },
+      "fdc_id": 173944
+    },
+    {
+      "id": "berries",
+      "name": "Blueberries / mixed berries, raw",
+      "aliases": [
+        "blueberries",
+        "berries",
+        "raspberries",
+        "strawberries",
+        "beeren",
+        "blaubeeren"
+      ],
+      "category": "Fruits",
+      "per_100g": {
+        "calories": 57,
+        "proteinContent": 0.74,
+        "carbohydrateContent": 14.5,
+        "fatContent": 0.33,
+        "saturatedFatContent": 0.03,
+        "fiberContent": 2.4,
+        "sugarContent": 9.96,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.62,
+      "portions": {
+        "cup": 148.0
+      },
+      "fdc_id": 171711
+    },
+    {
+      "id": "figs",
+      "name": "Figs, raw",
+      "aliases": [
+        "fig",
+        "figs",
+        "fresh figs",
+        "feigen"
+      ],
+      "category": "Fruits",
+      "per_100g": {
+        "calories": 74,
+        "proteinContent": 0.75,
+        "carbohydrateContent": 19.2,
+        "fatContent": 0.3,
+        "saturatedFatContent": 0.06,
+        "fiberContent": 2.9,
+        "sugarContent": 16.3,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.65,
+      "portions": {
+        "unit": 50.0
+      },
+      "fdc_id": 173021
+    },
+    {
+      "id": "sea-salt",
+      "name": "Salt, table / sea salt",
+      "aliases": [
+        "salt",
+        "sea salt",
+        "fine sea salt",
+        "coarse sea salt",
+        "flaky sea salt",
+        "kosher salt",
+        "salz",
+        "meersalz"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 0,
+        "proteinContent": 0.0,
+        "carbohydrateContent": 0.0,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 38758,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.22,
+      "portions": {
+        "tsp": 6.0,
+        "tbsp": 18.0
+      },
+      "fdc_id": 173468
+    },
+    {
+      "id": "saffron",
+      "name": "Spices, saffron",
+      "aliases": [
+        "saffron",
+        "saffron threads",
+        "safran",
+        "safranfäden"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 310,
+        "proteinContent": 11.4,
+        "carbohydrateContent": 65.4,
+        "fatContent": 5.85,
+        "saturatedFatContent": 1.59,
+        "fiberContent": 3.9,
+        "sugarContent": 0.0,
+        "sodiumContent": 148,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.14,
+      "portions": {
+        "tsp": 0.7,
+        "tbsp": 2.1
+      },
+      "fdc_id": 170934
+    },
+    {
+      "id": "cardamom",
+      "name": "Spices, cardamom",
+      "aliases": [
+        "cardamom",
+        "green cardamom",
+        "ground cardamom",
+        "kardamom"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 311,
+        "proteinContent": 10.8,
+        "carbohydrateContent": 68.5,
+        "fatContent": 6.7,
+        "saturatedFatContent": 0.68,
+        "fiberContent": 28.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 18,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.4,
+      "portions": {
+        "tsp": 2.0,
+        "tbsp": 5.8
+      },
+      "fdc_id": 170919
+    },
+    {
+      "id": "smoked-paprika",
+      "name": "Spices, paprika",
+      "aliases": [
+        "paprika",
+        "smoked paprika",
+        "sweet paprika",
+        "paprikapulver"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 282,
+        "proteinContent": 14.1,
+        "carbohydrateContent": 53.9,
+        "fatContent": 12.9,
+        "saturatedFatContent": 2.14,
+        "fiberContent": 34.9,
+        "sugarContent": 10.3,
+        "sodiumContent": 68,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.46,
+      "portions": {
+        "tsp": 2.3,
+        "tbsp": 6.8
+      },
+      "fdc_id": 171329
+    },
+    {
+      "id": "cumin",
+      "name": "Spices, cumin seed",
+      "aliases": [
+        "cumin",
+        "ground cumin",
+        "cumin seeds",
+        "kreuzkümmel"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 375,
+        "proteinContent": 17.8,
+        "carbohydrateContent": 44.2,
+        "fatContent": 22.3,
+        "saturatedFatContent": 1.54,
+        "fiberContent": 10.5,
+        "sugarContent": 2.25,
+        "sodiumContent": 168,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.43,
+      "portions": {
+        "tsp": 2.1,
+        "tbsp": 6.0
+      },
+      "fdc_id": 170923
+    },
+    {
+      "id": "coriander-seeds",
+      "name": "Spices, coriander seed",
+      "aliases": [
+        "coriander seeds",
+        "coriander seed",
+        "ground coriander",
+        "koriandersamen"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 298,
+        "proteinContent": 12.4,
+        "carbohydrateContent": 55.0,
+        "fatContent": 17.8,
+        "saturatedFatContent": 0.99,
+        "fiberContent": 41.9,
+        "sugarContent": 0.0,
+        "sodiumContent": 35,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.37,
+      "portions": {
+        "tsp": 1.8,
+        "tbsp": 5.0
+      },
+      "fdc_id": 170922
+    },
+    {
+      "id": "zaatar",
+      "name": "Spices, za'atar blend (thyme, sesame, sumac)",
+      "aliases": [
+        "za'atar",
+        "zaatar",
+        "zatar"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 330,
+        "proteinContent": 10.0,
+        "carbohydrateContent": 52.0,
+        "fatContent": 12.0,
+        "saturatedFatContent": 2.0,
+        "fiberContent": 20.0,
+        "sugarContent": 2.0,
+        "sodiumContent": 480,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.47,
+      "portions": {
+        "tbsp": 7.0,
+        "tsp": 2.3
+      }
+    },
+    {
+      "id": "cinnamon",
+      "name": "Spices, cinnamon, ground",
+      "aliases": [
+        "cinnamon",
+        "ground cinnamon",
+        "zimt"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 247,
+        "proteinContent": 4.0,
+        "carbohydrateContent": 80.6,
+        "fatContent": 1.24,
+        "saturatedFatContent": 0.35,
+        "fiberContent": 53.1,
+        "sugarContent": 2.17,
+        "sodiumContent": 10,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.53,
+      "portions": {
+        "tsp": 2.6,
+        "tbsp": 7.8
+      },
+      "fdc_id": 171320
+    },
+    {
+      "id": "black-pepper",
+      "name": "Spices, pepper, black",
+      "aliases": [
+        "black pepper",
+        "pepper",
+        "pfeffer",
+        "schwarzer pfeffer"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 251,
+        "proteinContent": 10.4,
+        "carbohydrateContent": 64.0,
+        "fatContent": 3.26,
+        "saturatedFatContent": 1.39,
+        "fiberContent": 25.3,
+        "sugarContent": 0.64,
+        "sodiumContent": 20,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.47,
+      "portions": {
+        "tsp": 2.3,
+        "tbsp": 6.9
+      },
+      "fdc_id": 170931
+    },
+    {
+      "id": "bay-leaf",
+      "name": "Spices, bay leaf",
+      "aliases": [
+        "bay leaf",
+        "bay leaves",
+        "lorbeerblatt",
+        "lorbeerblätter"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 313,
+        "proteinContent": 7.6,
+        "carbohydrateContent": 75.0,
+        "fatContent": 8.36,
+        "saturatedFatContent": 2.28,
+        "fiberContent": 26.3,
+        "sugarContent": 0.0,
+        "sodiumContent": 23,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.12,
+      "portions": {
+        "leaf": 0.3,
+        "unit": 0.3,
+        "tbsp": 1.8,
+        "tsp": 0.6
+      },
+      "fdc_id": 170917
+    },
+    {
+      "id": "parsley",
+      "name": "Parsley, fresh",
+      "aliases": [
+        "parsley",
+        "flat-leaf parsley",
+        "fresh parsley",
+        "petersilie"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 36,
+        "proteinContent": 2.97,
+        "carbohydrateContent": 6.33,
+        "fatContent": 0.79,
+        "saturatedFatContent": 0.13,
+        "fiberContent": 3.3,
+        "sugarContent": 0.85,
+        "sodiumContent": 56,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.25,
+      "portions": {
+        "cup": 60.0,
+        "tbsp": 3.8,
+        "sprig": 2.0,
+        "bunch": 30.0
+      },
+      "fdc_id": 170416
+    },
+    {
+      "id": "mint",
+      "name": "Spearmint, fresh",
+      "aliases": [
+        "mint",
+        "mint leaves",
+        "fresh mint",
+        "fresh mint leaves",
+        "minze",
+        "frische minze"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 44,
+        "proteinContent": 3.29,
+        "carbohydrateContent": 8.41,
+        "fatContent": 0.73,
+        "saturatedFatContent": 0.19,
+        "fiberContent": 6.8,
+        "sugarContent": 0.0,
+        "sodiumContent": 30,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.2,
+      "portions": {
+        "cup": 48.0,
+        "tbsp": 3.0,
+        "sprig": 2.0,
+        "leaf": 0.4,
+        "bunch": 25.0
+      },
+      "fdc_id": 173475
+    },
+    {
+      "id": "rosemary",
+      "name": "Rosemary, fresh",
+      "aliases": [
+        "rosemary",
+        "fresh rosemary",
+        "rosmarin"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 131,
+        "proteinContent": 3.31,
+        "carbohydrateContent": 20.7,
+        "fatContent": 5.86,
+        "saturatedFatContent": 2.84,
+        "fiberContent": 14.1,
+        "sugarContent": 0.0,
+        "sodiumContent": 26,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.2,
+      "portions": {
+        "sprig": 2.0,
+        "tbsp": 3.0,
+        "tsp": 1.0,
+        "unit": 2.0
+      },
+      "fdc_id": 173473
+    },
+    {
+      "id": "thyme",
+      "name": "Thyme, fresh",
+      "aliases": [
+        "thyme",
+        "fresh thyme",
+        "thymian"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 101,
+        "proteinContent": 5.56,
+        "carbohydrateContent": 24.5,
+        "fatContent": 1.68,
+        "saturatedFatContent": 0.47,
+        "fiberContent": 14.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 9,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.2,
+      "portions": {
+        "sprig": 1.5,
+        "tbsp": 2.4,
+        "tsp": 0.8,
+        "unit": 1.5
+      },
+      "fdc_id": 173470
+    },
+    {
+      "id": "basil",
+      "name": "Basil, fresh",
+      "aliases": [
+        "basil",
+        "fresh basil",
+        "basilikum"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 23,
+        "proteinContent": 3.15,
+        "carbohydrateContent": 2.65,
+        "fatContent": 0.64,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 1.6,
+        "sugarContent": 0.3,
+        "sodiumContent": 4,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.1,
+      "portions": {
+        "cup": 24.0,
+        "tbsp": 1.5,
+        "leaf": 0.5,
+        "bunch": 30.0
+      },
+      "fdc_id": 172232
+    },
+    {
+      "id": "sage",
+      "name": "Sage, ground / fresh",
+      "aliases": [
+        "sage",
+        "sage leaves",
+        "fresh sage",
+        "salbei"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 315,
+        "proteinContent": 10.6,
+        "carbohydrateContent": 60.7,
+        "fatContent": 12.8,
+        "saturatedFatContent": 7.0,
+        "fiberContent": 40.3,
+        "sugarContent": 1.7,
+        "sodiumContent": 11,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.15,
+      "portions": {
+        "leaf": 0.4,
+        "sprig": 2.0,
+        "tsp": 0.7
+      },
+      "fdc_id": 170935
+    },
+    {
+      "id": "almonds",
+      "name": "Nuts, almonds",
+      "aliases": [
+        "almonds",
+        "slivered almonds",
+        "toasted slivered almonds",
+        "sliced almonds",
+        "mandeln"
+      ],
+      "category": "Nuts & Seeds",
+      "per_100g": {
+        "calories": 579,
+        "proteinContent": 21.2,
+        "carbohydrateContent": 21.6,
+        "fatContent": 49.9,
+        "saturatedFatContent": 3.8,
+        "fiberContent": 12.5,
+        "sugarContent": 4.35,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.6,
+      "portions": {
+        "cup": 143.0,
+        "tbsp": 9.0
+      },
+      "fdc_id": 170567
+    },
+    {
+      "id": "walnuts",
+      "name": "Nuts, walnuts, English",
+      "aliases": [
+        "walnuts",
+        "walnüsse"
+      ],
+      "category": "Nuts & Seeds",
+      "per_100g": {
+        "calories": 654,
+        "proteinContent": 15.2,
+        "carbohydrateContent": 13.7,
+        "fatContent": 65.2,
+        "saturatedFatContent": 6.1,
+        "fiberContent": 6.7,
+        "sugarContent": 2.6,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.5,
+      "portions": {
+        "cup": 117.0,
+        "tbsp": 7.3
+      },
+      "fdc_id": 170187
+    },
+    {
+      "id": "pecans",
+      "name": "Nuts, pecans",
+      "aliases": [
+        "pecans",
+        "pekannüsse"
+      ],
+      "category": "Nuts & Seeds",
+      "per_100g": {
+        "calories": 691,
+        "proteinContent": 9.17,
+        "carbohydrateContent": 13.9,
+        "fatContent": 72.0,
+        "saturatedFatContent": 6.18,
+        "fiberContent": 9.6,
+        "sugarContent": 3.97,
+        "sodiumContent": 0,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.46,
+      "portions": {
+        "cup": 109.0,
+        "tbsp": 6.8
+      },
+      "fdc_id": 170182
+    },
+    {
+      "id": "pumpkin-seeds",
+      "name": "Seeds, pumpkin and squash seed kernels, roasted",
+      "aliases": [
+        "pumpkin seeds",
+        "toasted pumpkin seeds",
+        "pepitas",
+        "kürbiskerne"
+      ],
+      "category": "Nuts & Seeds",
+      "per_100g": {
+        "calories": 574,
+        "proteinContent": 29.8,
+        "carbohydrateContent": 14.7,
+        "fatContent": 49.1,
+        "saturatedFatContent": 8.5,
+        "fiberContent": 6.5,
+        "sugarContent": 1.29,
+        "sodiumContent": 18,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.55,
+      "portions": {
+        "cup": 129.0,
+        "tbsp": 8.0
+      },
+      "fdc_id": 170556
+    },
+    {
+      "id": "sesame-seeds",
+      "name": "Seeds, sesame seeds, whole, dried",
+      "aliases": [
+        "sesame seeds",
+        "toasted sesame seeds",
+        "sesam",
+        "sesamsamen"
+      ],
+      "category": "Nuts & Seeds",
+      "per_100g": {
+        "calories": 573,
+        "proteinContent": 17.7,
+        "carbohydrateContent": 23.4,
+        "fatContent": 49.7,
+        "saturatedFatContent": 6.96,
+        "fiberContent": 11.8,
+        "sugarContent": 0.3,
+        "sodiumContent": 11,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.61,
+      "portions": {
+        "cup": 144.0,
+        "tbsp": 9.0,
+        "tsp": 3.0
+      },
+      "fdc_id": 170150
+    },
+    {
+      "id": "pine-nuts",
+      "name": "Nuts, pine nuts, dried",
+      "aliases": [
+        "pine nuts",
+        "pinienkerne"
+      ],
+      "category": "Nuts & Seeds",
+      "per_100g": {
+        "calories": 673,
+        "proteinContent": 13.7,
+        "carbohydrateContent": 13.1,
+        "fatContent": 68.4,
+        "saturatedFatContent": 4.9,
+        "fiberContent": 3.7,
+        "sugarContent": 3.59,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.57,
+      "portions": {
+        "cup": 135.0,
+        "tbsp": 8.4
+      },
+      "fdc_id": 170591
+    },
+    {
+      "id": "cashews",
+      "name": "Nuts, cashew nuts, raw",
+      "aliases": [
+        "cashews",
+        "cashew nuts",
+        "cashewkerne"
+      ],
+      "category": "Nuts & Seeds",
+      "per_100g": {
+        "calories": 553,
+        "proteinContent": 18.2,
+        "carbohydrateContent": 30.2,
+        "fatContent": 43.9,
+        "saturatedFatContent": 7.8,
+        "fiberContent": 3.3,
+        "sugarContent": 5.9,
+        "sodiumContent": 12,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.55,
+      "portions": {
+        "cup": 137.0,
+        "tbsp": 8.6
+      },
+      "fdc_id": 170162
+    },
+    {
+      "id": "hazelnuts",
+      "name": "Nuts, hazelnuts or filberts",
+      "aliases": [
+        "hazelnuts",
+        "filberts",
+        "haselnüsse"
+      ],
+      "category": "Nuts & Seeds",
+      "per_100g": {
+        "calories": 628,
+        "proteinContent": 15.0,
+        "carbohydrateContent": 16.7,
+        "fatContent": 60.8,
+        "saturatedFatContent": 4.5,
+        "fiberContent": 9.7,
+        "sugarContent": 4.3,
+        "sodiumContent": 0,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.57,
+      "portions": {
+        "cup": 135.0,
+        "tbsp": 8.4
+      },
+      "fdc_id": 170581
+    },
+    {
+      "id": "chia-seeds",
+      "name": "Seeds, chia seeds, dried",
+      "aliases": [
+        "chia seeds",
+        "chiasamen"
+      ],
+      "category": "Nuts & Seeds",
+      "per_100g": {
+        "calories": 486,
+        "proteinContent": 16.5,
+        "carbohydrateContent": 42.1,
+        "fatContent": 30.7,
+        "saturatedFatContent": 3.3,
+        "fiberContent": 34.4,
+        "sugarContent": 0.0,
+        "sodiumContent": 16,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.68,
+      "portions": {
+        "tbsp": 12.0,
+        "tsp": 4.0
+      },
+      "fdc_id": 170554
+    },
+    {
+      "id": "flaxseed",
+      "name": "Seeds, flaxseed",
+      "aliases": [
+        "flaxseed",
+        "flax seeds",
+        "linseed",
+        "leinsamen"
+      ],
+      "category": "Nuts & Seeds",
+      "per_100g": {
+        "calories": 534,
+        "proteinContent": 18.3,
+        "carbohydrateContent": 28.9,
+        "fatContent": 42.2,
+        "saturatedFatContent": 3.7,
+        "fiberContent": 27.3,
+        "sugarContent": 1.6,
+        "sodiumContent": 30,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.71,
+      "portions": {
+        "tbsp": 10.3,
+        "tsp": 3.4
+      },
+      "fdc_id": 169414
+    },
+    {
+      "id": "sunflower-seeds",
+      "name": "Seeds, sunflower seed kernels, dried",
+      "aliases": [
+        "sunflower seeds",
+        "sonnenblumenkerne"
+      ],
+      "category": "Nuts & Seeds",
+      "per_100g": {
+        "calories": 584,
+        "proteinContent": 20.8,
+        "carbohydrateContent": 20.0,
+        "fatContent": 51.5,
+        "saturatedFatContent": 4.5,
+        "fiberContent": 8.6,
+        "sugarContent": 2.6,
+        "sodiumContent": 9,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.58,
+      "portions": {
+        "cup": 140.0,
+        "tbsp": 8.8
+      },
+      "fdc_id": 170562
+    },
+    {
+      "id": "cilantro",
+      "name": "Coriander (cilantro) leaves, raw",
+      "aliases": [
+        "cilantro",
+        "fresh coriander",
+        "coriander leaves",
+        "koriander"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 23,
+        "proteinContent": 2.13,
+        "carbohydrateContent": 3.67,
+        "fatContent": 0.52,
+        "saturatedFatContent": 0.01,
+        "fiberContent": 2.8,
+        "sugarContent": 0.87,
+        "sodiumContent": 46,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.07,
+      "portions": {
+        "cup": 16.0,
+        "tbsp": 1.0,
+        "bunch": 30.0
+      },
+      "fdc_id": 169997
+    },
+    {
+      "id": "dill",
+      "name": "Dill weed, fresh",
+      "aliases": [
+        "dill",
+        "fresh dill",
+        "dill weed"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 43,
+        "proteinContent": 3.46,
+        "carbohydrateContent": 7.02,
+        "fatContent": 1.12,
+        "saturatedFatContent": 0.06,
+        "fiberContent": 2.1,
+        "sugarContent": 0.0,
+        "sodiumContent": 61,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.04,
+      "portions": {
+        "cup": 9.0,
+        "tbsp": 0.6,
+        "sprig": 1.5
+      },
+      "fdc_id": 172233
+    },
+    {
+      "id": "oregano",
+      "name": "Spices, oregano, dried",
+      "aliases": [
+        "oregano",
+        "dried oregano"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 265,
+        "proteinContent": 9.0,
+        "carbohydrateContent": 68.9,
+        "fatContent": 4.28,
+        "saturatedFatContent": 1.55,
+        "fiberContent": 42.5,
+        "sugarContent": 4.09,
+        "sodiumContent": 25,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.2,
+      "portions": {
+        "tbsp": 3.0,
+        "tsp": 1.0
+      },
+      "fdc_id": 171328
+    },
+    {
+      "id": "chives",
+      "name": "Chives, raw",
+      "aliases": [
+        "chives",
+        "fresh chives",
+        "schnittlauch"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 30,
+        "proteinContent": 3.27,
+        "carbohydrateContent": 4.35,
+        "fatContent": 0.73,
+        "saturatedFatContent": 0.15,
+        "fiberContent": 2.5,
+        "sugarContent": 1.85,
+        "sodiumContent": 3,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.2,
+      "portions": {
+        "tbsp": 3.0,
+        "bunch": 25.0
+      },
+      "fdc_id": 169994
+    },
+    {
+      "id": "chili-flakes",
+      "name": "Spices, pepper, red or cayenne",
+      "aliases": [
+        "chili flakes",
+        "red pepper flakes",
+        "crushed red pepper",
+        "cayenne",
+        "chiliflocken"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 318,
+        "proteinContent": 12.0,
+        "carbohydrateContent": 56.6,
+        "fatContent": 17.3,
+        "saturatedFatContent": 3.26,
+        "fiberContent": 27.2,
+        "sugarContent": 10.3,
+        "sodiumContent": 30,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.38,
+      "portions": {
+        "tsp": 1.8,
+        "tbsp": 5.3
+      },
+      "fdc_id": 170932
+    },
+    {
+      "id": "nutmeg",
+      "name": "Spices, nutmeg, ground",
+      "aliases": [
+        "nutmeg",
+        "ground nutmeg",
+        "muskatnuss",
+        "muskat"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 525,
+        "proteinContent": 5.84,
+        "carbohydrateContent": 49.3,
+        "fatContent": 36.3,
+        "saturatedFatContent": 25.9,
+        "fiberContent": 20.8,
+        "sugarContent": 2.99,
+        "sodiumContent": 16,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.45,
+      "portions": {
+        "tsp": 2.2,
+        "tbsp": 7.0
+      },
+      "fdc_id": 171326
+    },
+    {
+      "id": "turmeric",
+      "name": "Spices, turmeric, ground",
+      "aliases": [
+        "turmeric",
+        "ground turmeric",
+        "kurkuma"
+      ],
+      "category": "Spices & Herbs",
+      "per_100g": {
+        "calories": 312,
+        "proteinContent": 9.68,
+        "carbohydrateContent": 67.1,
+        "fatContent": 3.25,
+        "saturatedFatContent": 1.84,
+        "fiberContent": 22.7,
+        "sugarContent": 3.21,
+        "sodiumContent": 27,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.61,
+      "portions": {
+        "tsp": 3.0,
+        "tbsp": 9.4
+      },
+      "fdc_id": 172231
+    },
+    {
+      "id": "vanilla-extract",
+      "name": "Vanilla extract",
+      "aliases": [
+        "vanilla extract",
+        "vanilla",
+        "vanilleextrakt"
+      ],
+      "category": "Baking",
+      "per_100g": {
+        "calories": 288,
+        "proteinContent": 0.06,
+        "carbohydrateContent": 12.7,
+        "fatContent": 0.06,
+        "saturatedFatContent": 0.01,
+        "fiberContent": 0.0,
+        "sugarContent": 12.7,
+        "sodiumContent": 9,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.88,
+      "portions": {
+        "tsp": 4.2,
+        "tbsp": 13.0
+      },
+      "fdc_id": 173471
+    },
+    {
+      "id": "rice-vinegar",
+      "name": "Vinegar, rice",
+      "aliases": [
+        "rice vinegar",
+        "reisessig"
+      ],
+      "category": "Sauces & Condiments",
+      "per_100g": {
+        "calories": 18,
+        "proteinContent": 0.3,
+        "carbohydrateContent": 0.04,
+        "fatContent": 0.0,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 0.04,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.01,
+      "portions": {
+        "tbsp": 15.0,
+        "tsp": 5.0
+      },
+      "fdc_id": 172236
+    },
+    {
+      "id": "fish-sauce",
+      "name": "Sauce, fish, ready-to-serve",
+      "aliases": [
+        "fish sauce",
+        "fischsauce"
+      ],
+      "category": "Sauces & Condiments",
+      "per_100g": {
+        "calories": 35,
+        "proteinContent": 5.06,
+        "carbohydrateContent": 3.64,
+        "fatContent": 0.01,
+        "saturatedFatContent": 0.0,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 7851,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.2,
+      "portions": {
+        "tbsp": 18.0,
+        "tsp": 6.0
+      },
+      "fdc_id": 174276
+    },
+    {
+      "id": "mayonnaise",
+      "name": "Salad dressing, mayonnaise, regular",
+      "aliases": [
+        "mayonnaise",
+        "mayo"
+      ],
+      "category": "Sauces & Condiments",
+      "per_100g": {
+        "calories": 680,
+        "proteinContent": 0.96,
+        "carbohydrateContent": 0.57,
+        "fatContent": 74.9,
+        "saturatedFatContent": 11.7,
+        "fiberContent": 0.0,
+        "sugarContent": 0.57,
+        "sodiumContent": 635,
+        "cholesterolContent": 42
+      },
+      "density_g_per_ml": 0.92,
+      "portions": {
+        "tbsp": 13.8,
+        "cup": 220.0
+      },
+      "fdc_id": 171009
+    },
+    {
+      "id": "white-beans-cooked",
+      "name": "Beans, white, mature seeds, cooked",
+      "aliases": [
+        "white beans",
+        "cannellini beans",
+        "navy beans",
+        "weiße bohnen"
+      ],
+      "category": "Legumes",
+      "per_100g": {
+        "calories": 139,
+        "proteinContent": 9.73,
+        "carbohydrateContent": 25.1,
+        "fatContent": 0.35,
+        "saturatedFatContent": 0.09,
+        "fiberContent": 6.3,
+        "sugarContent": 0.32,
+        "sodiumContent": 6,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.76,
+      "portions": {
+        "cup": 179.0,
+        "can": 240.0
+      },
+      "fdc_id": 175203
+    },
+    {
+      "id": "kidney-beans-cooked",
+      "name": "Beans, kidney, red, cooked",
+      "aliases": [
+        "kidney beans",
+        "red kidney beans",
+        "kidneybohnen"
+      ],
+      "category": "Legumes",
+      "per_100g": {
+        "calories": 127,
+        "proteinContent": 8.67,
+        "carbohydrateContent": 22.8,
+        "fatContent": 0.5,
+        "saturatedFatContent": 0.07,
+        "fiberContent": 6.4,
+        "sugarContent": 0.32,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.75,
+      "portions": {
+        "cup": 177.0,
+        "can": 240.0
+      },
+      "fdc_id": 173740
+    },
+    {
+      "id": "peas-green",
+      "name": "Peas, green, raw",
+      "aliases": [
+        "peas",
+        "green peas",
+        "erbsen"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 81,
+        "proteinContent": 5.42,
+        "carbohydrateContent": 14.5,
+        "fatContent": 0.4,
+        "saturatedFatContent": 0.07,
+        "fiberContent": 5.7,
+        "sugarContent": 5.67,
+        "sodiumContent": 5,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.61,
+      "portions": {
+        "cup": 145.0
+      },
+      "fdc_id": 170419
+    },
+    {
+      "id": "corn-sweet",
+      "name": "Corn, sweet, yellow, raw",
+      "aliases": [
+        "corn",
+        "sweet corn",
+        "mais"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 86,
+        "proteinContent": 3.27,
+        "carbohydrateContent": 18.7,
+        "fatContent": 1.35,
+        "saturatedFatContent": 0.18,
+        "fiberContent": 2.0,
+        "sugarContent": 6.26,
+        "sodiumContent": 15,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.65,
+      "portions": {
+        "cup": 154.0
+      },
+      "fdc_id": 169998
+    },
+    {
+      "id": "cauliflower",
+      "name": "Cauliflower, raw",
+      "aliases": [
+        "cauliflower",
+        "blumenkohl"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 25,
+        "proteinContent": 1.92,
+        "carbohydrateContent": 4.97,
+        "fatContent": 0.28,
+        "saturatedFatContent": 0.13,
+        "fiberContent": 2.0,
+        "sugarContent": 1.91,
+        "sodiumContent": 30,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.45,
+      "portions": {
+        "cup": 107.0,
+        "head": 575.0
+      },
+      "fdc_id": 169986
+    },
+    {
+      "id": "asparagus",
+      "name": "Asparagus, raw",
+      "aliases": [
+        "asparagus",
+        "spargel"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 20,
+        "proteinContent": 2.2,
+        "carbohydrateContent": 3.88,
+        "fatContent": 0.12,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 2.1,
+        "sugarContent": 1.88,
+        "sodiumContent": 2,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.57,
+      "portions": {
+        "cup": 134.0,
+        "stalk": 16.0,
+        "bunch": 450.0
+      },
+      "fdc_id": 168389
+    },
+    {
+      "id": "kale",
+      "name": "Kale, raw",
+      "aliases": [
+        "kale",
+        "grünkohl"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 35,
+        "proteinContent": 2.92,
+        "carbohydrateContent": 4.42,
+        "fatContent": 1.49,
+        "saturatedFatContent": 0.18,
+        "fiberContent": 4.1,
+        "sugarContent": 0.99,
+        "sodiumContent": 53,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.09,
+      "portions": {
+        "cup": 21.0
+      },
+      "fdc_id": 168421
+    },
+    {
+      "id": "arugula",
+      "name": "Arugula, raw",
+      "aliases": [
+        "arugula",
+        "rocket",
+        "rucola"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 25,
+        "proteinContent": 2.58,
+        "carbohydrateContent": 3.65,
+        "fatContent": 0.66,
+        "saturatedFatContent": 0.09,
+        "fiberContent": 1.6,
+        "sugarContent": 2.05,
+        "sodiumContent": 27,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.08,
+      "portions": {
+        "cup": 20.0
+      },
+      "fdc_id": 169387
+    },
+    {
+      "id": "romaine",
+      "name": "Lettuce, cos or romaine, raw",
+      "aliases": [
+        "romaine",
+        "romaine lettuce",
+        "lettuce",
+        "römersalat",
+        "kopfsalat"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 17,
+        "proteinContent": 1.23,
+        "carbohydrateContent": 3.29,
+        "fatContent": 0.3,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 2.1,
+        "sugarContent": 1.19,
+        "sodiumContent": 8,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.2,
+      "portions": {
+        "cup": 47.0,
+        "head": 626.0
+      },
+      "fdc_id": 169247
+    },
+    {
+      "id": "leek",
+      "name": "Leeks, raw",
+      "aliases": [
+        "leek",
+        "leeks",
+        "lauch",
+        "porree"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 61,
+        "proteinContent": 1.5,
+        "carbohydrateContent": 14.2,
+        "fatContent": 0.3,
+        "saturatedFatContent": 0.04,
+        "fiberContent": 1.8,
+        "sugarContent": 3.9,
+        "sodiumContent": 20,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.38,
+      "portions": {
+        "stalk": 89.0,
+        "unit": 89.0,
+        "cup": 89.0
+      },
+      "fdc_id": 169246
+    },
+    {
+      "id": "fennel",
+      "name": "Fennel, bulb, raw",
+      "aliases": [
+        "fennel",
+        "fennel bulb",
+        "fenchel"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 31,
+        "proteinContent": 1.24,
+        "carbohydrateContent": 7.3,
+        "fatContent": 0.2,
+        "saturatedFatContent": 0.09,
+        "fiberContent": 3.1,
+        "sugarContent": 3.93,
+        "sodiumContent": 52,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.37,
+      "portions": {
+        "unit": 234.0,
+        "cup": 87.0
+      },
+      "fdc_id": 169999
+    },
+    {
+      "id": "beetroot",
+      "name": "Beets, raw",
+      "aliases": [
+        "beet",
+        "beets",
+        "beetroot",
+        "rote bete"
+      ],
+      "category": "Vegetables",
+      "per_100g": {
+        "calories": 43,
+        "proteinContent": 1.61,
+        "carbohydrateContent": 9.56,
+        "fatContent": 0.17,
+        "saturatedFatContent": 0.03,
+        "fiberContent": 2.8,
+        "sugarContent": 6.76,
+        "sodiumContent": 78,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.58,
+      "portions": {
+        "unit": 82.0,
+        "cup": 136.0
+      },
+      "fdc_id": 169145
+    },
+    {
+      "id": "orange",
+      "name": "Oranges, raw",
+      "aliases": [
+        "orange",
+        "oranges",
+        "orangen"
+      ],
+      "category": "Fruits",
+      "per_100g": {
+        "calories": 47,
+        "proteinContent": 0.94,
+        "carbohydrateContent": 11.8,
+        "fatContent": 0.12,
+        "saturatedFatContent": 0.02,
+        "fiberContent": 2.4,
+        "sugarContent": 9.35,
+        "sodiumContent": 0,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.76,
+      "portions": {
+        "unit": 131.0,
+        "medium": 131.0
+      },
+      "fdc_id": 169097
+    },
+    {
+      "id": "pear",
+      "name": "Pears, raw",
+      "aliases": [
+        "pear",
+        "pears",
+        "birne"
+      ],
+      "category": "Fruits",
+      "per_100g": {
+        "calories": 57,
+        "proteinContent": 0.36,
+        "carbohydrateContent": 15.2,
+        "fatContent": 0.14,
+        "saturatedFatContent": 0.02,
+        "fiberContent": 3.1,
+        "sugarContent": 9.75,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.68,
+      "portions": {
+        "unit": 178.0,
+        "medium": 178.0
+      },
+      "fdc_id": 169118
+    },
+    {
+      "id": "mango",
+      "name": "Mangos, raw",
+      "aliases": [
+        "mango",
+        "mangos",
+        "mangoes"
+      ],
+      "category": "Fruits",
+      "per_100g": {
+        "calories": 60,
+        "proteinContent": 0.82,
+        "carbohydrateContent": 15.0,
+        "fatContent": 0.38,
+        "saturatedFatContent": 0.09,
+        "fiberContent": 1.6,
+        "sugarContent": 13.7,
+        "sodiumContent": 1,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.7,
+      "portions": {
+        "unit": 200.0,
+        "cup": 165.0
+      },
+      "fdc_id": 169910
+    },
+    {
+      "id": "oat-milk",
+      "name": "Oat milk, unsweetened",
+      "aliases": [
+        "oat milk",
+        "hafermilch",
+        "haferdrink"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 48,
+        "proteinContent": 1.0,
+        "carbohydrateContent": 7.6,
+        "fatContent": 1.5,
+        "saturatedFatContent": 0.2,
+        "fiberContent": 0.8,
+        "sugarContent": 3.3,
+        "sodiumContent": 45,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.03,
+      "portions": {
+        "cup": 244.0,
+        "tbsp": 15.2
+      }
+    },
+    {
+      "id": "almond-milk",
+      "name": "Almond milk, unsweetened",
+      "aliases": [
+        "almond milk",
+        "mandelmilch",
+        "mandeldrink"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 15,
+        "proteinContent": 0.59,
+        "carbohydrateContent": 0.58,
+        "fatContent": 1.1,
+        "saturatedFatContent": 0.1,
+        "fiberContent": 0.2,
+        "sugarContent": 0.0,
+        "sodiumContent": 72,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 1.01,
+      "portions": {
+        "cup": 240.0,
+        "tbsp": 15.0
+      },
+      "fdc_id": 174832
+    },
+    {
+      "id": "goat-cheese",
+      "name": "Cheese, goat, soft type",
+      "aliases": [
+        "goat cheese",
+        "chevre",
+        "ziegenkäse",
+        "ziegenfrischkäse"
+      ],
+      "category": "Dairy & Eggs",
+      "per_100g": {
+        "calories": 264,
+        "proteinContent": 18.5,
+        "carbohydrateContent": 0.0,
+        "fatContent": 21.1,
+        "saturatedFatContent": 14.6,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 463,
+        "cholesterolContent": 46
+      },
+      "density_g_per_ml": 0.95,
+      "portions": {
+        "cup": 225.0,
+        "tbsp": 14.0
+      },
+      "fdc_id": 173419
+    },
+    {
+      "id": "ghee",
+      "name": "Butter oil, anhydrous (ghee)",
+      "aliases": [
+        "ghee",
+        "clarified butter",
+        "butterschmalz"
+      ],
+      "category": "Oils & Fats",
+      "per_100g": {
+        "calories": 876,
+        "proteinContent": 0.28,
+        "carbohydrateContent": 0.0,
+        "fatContent": 99.5,
+        "saturatedFatContent": 61.9,
+        "fiberContent": 0.0,
+        "sugarContent": 0.0,
+        "sodiumContent": 2,
+        "cholesterolContent": 256
+      },
+      "density_g_per_ml": 0.91,
+      "portions": {
+        "tbsp": 12.8,
+        "tsp": 4.3,
+        "cup": 205.0
+      },
+      "fdc_id": 173411
+    },
+    {
+      "id": "edamame",
+      "name": "Edamame, frozen, prepared",
+      "aliases": [
+        "edamame",
+        "soybeans green"
+      ],
+      "category": "Legumes",
+      "per_100g": {
+        "calories": 121,
+        "proteinContent": 11.9,
+        "carbohydrateContent": 8.91,
+        "fatContent": 5.2,
+        "saturatedFatContent": 0.62,
+        "fiberContent": 5.2,
+        "sugarContent": 2.18,
+        "sodiumContent": 6,
+        "cholesterolContent": 0
+      },
+      "density_g_per_ml": 0.65,
+      "portions": {
+        "cup": 155.0
+      },
+      "fdc_id": 168411
+    }
+  ]
+}

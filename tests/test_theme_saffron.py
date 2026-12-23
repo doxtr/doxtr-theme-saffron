@@ -953,3 +953,303 @@ def test_schema_org_sphinx_export_and_download_links(tmp_path: Path) -> None:
     assert SCHEMA_ORG_RECIPE_URL in "\n".join(
         p.read_text(encoding="utf-8", errors="ignore") for p in conf_out.rglob("*.conf")
     )
+
+
+def test_bundled_base_db_and_doxkitchen_coverage() -> None:
+    from doxtr_theme_saffron.nutrition_db import (
+        NutritionLookupEngine,
+        compute_recipe_nutrition_from_ingredients,
+        load_bundled_ingredients,
+    )
+
+    items = load_bundled_ingredients()
+    assert len(items) >= 150
+    seen_ids: set[str] = set()
+    for it in items:
+        assert it.id not in seen_ids
+        seen_ids.add(it.id)
+        assert it.density_g_per_ml is not None and it.density_g_per_ml > 0
+        for pk, pv in it.portions.items():
+            assert pv > 0, (it.id, pk)
+        assert "calories" in it.per_100g
+
+    dk_root = Path("/workspaces/docs/doxkitchen-dev/source")
+    pantry_file = dk_root / "pantry.json"
+    if not dk_root.is_dir():
+        return
+    engine = NutritionLookupEngine(pantry_path=pantry_file if pantry_file.is_file() else None)
+    jsonld_files = sorted(dk_root.rglob("*.jsonld"))
+    assert len(jsonld_files) == 12
+    for jf in jsonld_files:
+        sd, _ = load_schema_recipe(jf.read_text(encoding="utf-8"), filename=str(jf))
+        model = schema_to_saffron_model(sd)
+        prof = compute_recipe_nutrition_from_ingredients(
+            model["ingredients"],
+            base_servings=model["base_servings"],
+            yield_unit=model["yield_unit"],
+            engine=engine,
+        )
+        cov = prof["coverage"]
+        assert cov["unmatched"] == 0, f"{jf.name} unmatched: {cov['unmatched_names']}"
+        assert cov["matched"] >= 5
+        assert prof["total_weight_g"] and prof["total_weight_g"] > 100
+        # Non-consumed boiling water excluded; dough warm water retained
+        if model["id"] == "spaghetti-bolognese":
+            rows_by_name = {r["name"].lower(): r for r in prof["ingredient_breakdown"]}
+            assert rows_by_name["salted boiling water"]["status"] == "skipped_medium"
+            assert rows_by_name["salted boiling water"]["grams"] == 0.0
+        if model["id"] == "country-sourdough":
+            rows_by_name = {r["name"].lower(): r for r in prof["ingredient_breakdown"]}
+            assert rows_by_name["warm water"]["status"] == "matched"
+            assert rows_by_name["warm water"]["grams"] == pytest.approx(680.0, rel=1e-3)
+
+
+def test_nutrition_importers_pantry_off_and_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from doxtr_theme_saffron.cli import main as cli_main
+    from doxtr_theme_saffron.nutrition_db import (
+        NutritionLookupEngine,
+        import_bls_file,
+        import_custom_file,
+        import_usda_json,
+        parse_openfoodfacts_product,
+    )
+
+    db_path = tmp_path / "nutrition.db"
+
+    # 1) USDA Foundation Foods ZIP import (nutrient #957 Atwater kcal, #269.3 sugars, foodPortions)
+    usda_payload = {
+        "FoundationFoods": [
+            {
+                "fdcId": 990001,
+                "description": "Oil, olive, extra virgin",
+                "foodCategory": {"description": "Fats and Oils"},
+                "foodNutrients": [
+                    {"nutrient": {"number": "957", "name": "Energy (Atwater General Factors)", "unitName": "kcal"}, "amount": 884},
+                    {"nutrient": {"number": "203", "name": "Protein", "unitName": "g"}, "amount": 0.0},
+                    {"nutrient": {"number": "205", "name": "Carbohydrate, by difference", "unitName": "g"}, "amount": 0.0},
+                    {"nutrient": {"number": "204", "name": "Total lipid (fat)", "unitName": "g"}, "amount": 100.0},
+                    {"nutrient": {"number": "269.3", "name": "Sugars, Total", "unitName": "g"}, "amount": 0.0},
+                    {"nutrient": {"number": "307", "name": "Sodium, Na", "unitName": "mg"}, "amount": 2.0},
+                ],
+                "foodPortions": [
+                    {"amount": 1.0, "measureUnit": {"abbreviation": "tbsp", "name": "tablespoon"}, "modifier": "", "gramWeight": 13.5},
+                ],
+            }
+        ]
+    }
+    usda_zip = tmp_path / "usda_foundation.zip"
+    with zipfile.ZipFile(usda_zip, "w") as zf:
+        zf.writestr("foundation.json", json.dumps(usda_payload))
+    res_usda = import_usda_json(usda_zip, db_path)
+    assert res_usda["imported"] == 1
+    assert res_usda["portions"] >= 1
+
+    # 2) BLS 4.0 CSV import (; delimiter, German comma decimals)
+    bls_csv = tmp_path / "bls_sample.csv"
+    bls_csv.write_text(
+        "SBLS;ST;ENERCC;PROT;CHO;FAT;FIBT;NA\n"
+        "E401100;Quark Magerstufe;67,5;12,3;4,1;0,3;0,0;40\n",
+        encoding="utf-8",
+    )
+    res_bls = import_bls_file(bls_csv, db_path)
+    assert res_bls["imported"] == 1
+
+    # 3) Custom JSON import + Pantry override/alias/skip precedence
+    custom_json = tmp_path / "custom.json"
+    custom_json.write_text(
+        json.dumps(
+            {
+                "source": "Test Custom",
+                "ingredients": [
+                    {"id": "magic-bean", "name": "Magic Bean", "calories": 250, "protein": 15, "carbs": 30, "fat": 8}
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert import_custom_file(custom_json, db_path)["imported"] == 1
+
+    pantry = tmp_path / "pantry.json"
+    pantry.write_text(
+        json.dumps(
+            {
+                "source": "My Kitchen",
+                "aliases": {"special bean": "magic-bean"},
+                "skip": ["garnish flower"],
+                "ingredients": [
+                    {
+                        "id": "olive-oil",
+                        "name": "Estate Olive Oil",
+                        "aliases": ["olive oil"],
+                        "per_100g": {"calories": 900, "fatContent": 100.0},
+                        "portions": {"tbsp": 14.0},
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    eng = NutritionLookupEngine(db_path=db_path, pantry_path=pantry)
+    rec, score, _ = eng.match_ingredient("olive oil")
+    assert rec is not None and rec.source == "My Kitchen" and rec.per_100g["calories"] == 900.0 and score == 1.0
+    rec_alias, _, _ = eng.match_ingredient("special bean")
+    assert rec_alias is not None and rec_alias.id == "magic-bean"
+    rec_skip, _, hints_skip = eng.match_ingredient("garnish flower")
+    assert rec_skip is None and hints_skip.get("skip") == "true"
+    rec_bls, _, _ = eng.match_ingredient("Quark Magerstufe")
+    assert rec_bls is not None and rec_bls.per_100g["proteinContent"] == pytest.approx(12.3, rel=1e-3)
+    rec_none, _, _ = eng.match_ingredient("nonexistent alien stardust")
+    assert rec_none is None
+
+    # 4) Open Food Facts normalization (offline mocked dict)
+    off = parse_openfoodfacts_product(
+        {
+            "code": "1234567890",
+            "product_name": "Hazelnut Spread",
+            "brands": "TestBrand",
+            "serving_quantity": 15,
+            "nutriments": {
+                "energy-kcal_100g": 539,
+                "proteins_100g": 6.3,
+                "carbohydrates_100g": 57.5,
+                "fat_100g": 30.9,
+                "salt_100g": 0.1,
+            },
+        }
+    )
+    assert off is not None
+    assert off.id == "off-1234567890"
+    assert off.per_100g["calories"] == 539.0
+    assert off.per_100g["sodiumContent"] == pytest.approx(40.0)
+    assert off.portions["serving"] == 15.0
+
+    # 5) CLI info, lookup, compute --write
+    assert cli_main(["nutrition", "info", "--db", str(db_path), "--pantry", str(pantry), "--json"]) == 0
+    info_out = json.loads(capsys.readouterr().out)
+    assert info_out["sqlite_count"] == 3 and info_out["pantry_count"] == 1
+
+    assert cli_main(["nutrition", "lookup", "olive oil", "--db", str(db_path), "--pantry", str(pantry), "--json"]) == 0
+    lkp_out = json.loads(capsys.readouterr().out)
+    assert lkp_out[0]["source"] == "My Kitchen"
+
+    rec_file = tmp_path / "toast.jsonld"
+    rec_file.write_text(
+        json.dumps(
+            {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "identifier": "olive-toast",
+                "name": "Olive Oil Toast",
+                "recipeYield": "1 serving",
+                "recipeIngredient": ["2 tbsp olive oil", "100 g bread flour"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "Mix and bake."}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert cli_main(["nutrition", "compute", str(rec_file), "--db", str(db_path), "--pantry", str(pantry), "--write"]) == 0
+    written = json.loads(rec_file.read_text(encoding="utf-8"))
+    assert written["@type"] == "Recipe"
+    assert written["nutrition"]["@type"] == "NutritionInformation"
+    assert "calories" in written["nutrition"]["calories"]
+    assert any(p.get("name") == "nutritionSource" for p in written.get("additionalProperty", []))
+
+
+def test_sphinx_auto_nutrition_all_builders(tmp_path: Path) -> None:
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "conf.py").write_text(
+        'project = "AutoNutr"\n'
+        'extensions = ["doxtr_theme_saffron"]\n'
+        'doxtr_theme_saffron_nutrition_mode = "auto"\n',
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text(
+        "AutoNutr\n========\n\n"
+        ".. recipe:: Simple Lemon Oil\n"
+        "   :id: simple-lemon-oil\n"
+        "   :servings: 2 portions\n\n"
+        "   .. ingredients::\n\n"
+        "      100 ml olive oil\n"
+        "      2 lemons\n"
+        "      Sea salt, to taste\n\n"
+        "   .. steps::\n\n"
+        "      1. Whisk together.\n\n"
+        ".. recipe:: Forced Auto Override\n"
+        "   :id: forced-auto\n"
+        "   :servings: 2 portions\n"
+        "   :nutrition: ingredients\n\n"
+        "   .. ingredients::\n\n"
+        "      200 g bread flour\n"
+        "      100 ml water\n\n"
+        "   .. nutrition::\n"
+        "      :per: per portion\n\n"
+        "      Calories | 9999 kcal\n\n"
+        "   .. steps::\n\n"
+        "      1. Knead.\n",
+        encoding="utf-8",
+    )
+
+    html_out = tmp_path / "html"
+    Sphinx(src, src, html_out, tmp_path / "dt_h", buildername="html").build(force_all=True)
+    idx_html = (html_out / "index.html").read_text(encoding="utf-8")
+    assert "data-saffron-nutrition" in idx_html
+    assert "data-saffron-nutr-source" in idx_html
+    assert "data-saffron-nutr-breakdown" in idx_html
+    assert "9999 kcal" not in idx_html
+
+    exported = json.loads((html_out / "_static" / "recipes" / "simple-lemon-oil.jsonld").read_text(encoding="utf-8"))
+    assert exported["nutrition"]["@type"] == "NutritionInformation"
+    assert "calories" in exported["nutrition"]["calories"]
+    assert any(p.get("name") == "nutritionSource" for p in exported.get("additionalProperty", []))
+
+    epub_out = tmp_path / "epub"
+    Sphinx(src, src, epub_out, tmp_path / "dt_e", buildername="epub").build(force_all=True)
+    ep = next(epub_out.glob("*.epub"))
+    with zipfile.ZipFile(ep) as zf:
+        xhtml = next(
+            zf.read(n).decode("utf-8")
+            for n in zf.namelist()
+            if n == "index.xhtml" or n.endswith("/index.xhtml")
+        )
+        assert "Auto-calculated from ingredients" in xhtml
+        assert "data-saffron-nutr-breakdown" not in xhtml
+        assert "<script" not in xhtml
+
+    tex_out = tmp_path / "latex"
+    Sphinx(src, src, tex_out, tmp_path / "dt_l", buildername="latex").build(force_all=True)
+    tex_txt = next(tex_out.glob("*.tex")).read_text(encoding="utf-8")
+    assert "Auto-calculated from ingredients" in tex_txt
+
+    txt_out = tmp_path / "text"
+    Sphinx(src, src, txt_out, tmp_path / "dt_t", buildername="text").build(force_all=True)
+    assert "Auto-calculated from ingredients" in " ".join((txt_out / "index.txt").read_text(encoding="utf-8").split())
+
+    hugo_out = tmp_path / "hugo"
+    Sphinx(
+        src,
+        src,
+        hugo_out,
+        tmp_path / "dt_hu",
+        buildername="hugo",
+        confoverrides={"extensions": ["doxtr_theme_saffron", "doxtr_hugo"]},
+    ).build(force_all=True)
+    assert "Auto-calculated from ingredients" in " ".join(
+        "\n".join(p.read_text(encoding="utf-8") for p in hugo_out.rglob("*.md")).split()
+    )
+
+    conf_out = tmp_path / "conf"
+    Sphinx(
+        src,
+        src,
+        conf_out,
+        tmp_path / "dt_c",
+        buildername="confluence",
+        confoverrides={
+            "extensions": ["doxtr_theme_saffron", "sphinxcontrib.confluencebuilder", "sphinxcontrib.mermaid"],
+            "confluence_publish": False,
+        },
+    ).build(force_all=True)
+    assert "Auto-calculated from ingredients" in " ".join(
+        "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in conf_out.rglob("*.conf")).split()
+    )

@@ -546,6 +546,94 @@ def _nutrition_weight_summary(profile: dict[str, Any], dec_sep: str = ".") -> st
     return f"Mixed total: {est_prefix}{total_str}"
 
 
+def _format_ing_macros_preview(nutrients: dict[str, Any], dec_sep: str = ".") -> str:
+    parts: list[str] = []
+    if "calories" in nutrients:
+        parts.append(f"{format_number(float(nutrients['calories']), decimal_sep=dec_sep)} kcal")
+    for key, short in (("proteinContent", "P"), ("carbohydrateContent", "C"), ("fatContent", "F")):
+        if key in nutrients:
+            parts.append(f"{short} {format_number(float(nutrients[key]), decimal_sep=dec_sep)}g")
+    return " · ".join(parts)
+
+
+def _render_ingredient_breakdown_html(profile: dict[str, Any], dec_sep: str = ".") -> str:
+    breakdown = list(profile.get("ingredient_breakdown") or [])
+    matched_rows = [it for it in breakdown if it.get("status") == "matched"]
+    if not matched_rows:
+        return ""
+    cov = dict(profile.get("coverage") or {})
+    matched_n = int(cov.get("matched", len(matched_rows)))
+    scalable_n = int(cov.get("scalable", len(matched_rows)))
+    is_auto = bool(profile.get("is_auto_calculated"))
+    status_text = (
+        "Calculated automatically from ingredients — uncheck or edit grams to update nutrition live."
+        if is_auto
+        else "Recipe defines manual nutrition values above — edit or toggle any row to calculate from ingredients."
+    )
+    status_labels = {
+        "skipped_medium": "cooking liquid (drained)",
+        "skipped_pantry": "skipped (pantry)",
+        "qualitative": "to taste / garnish",
+        "unmatched": "unmatched",
+    }
+    row_html: list[str] = []
+    for item in breakdown:
+        idx = int(item.get("index", 0))
+        status = str(item.get("status") or "")
+        nm = _esc_html(item.get("name") or "")
+        amt = _esc_html(item.get("amount_raw") or "")
+        if status == "matched":
+            food_nm = _esc_html(item.get("food_name") or "")
+            src_short = str(item.get("source") or "").split("(", 1)[0].strip()
+            grams_val = float(item.get("grams") or 0.0)
+            grams_str = format_number(grams_val, decimal_sep=dec_sep)
+            macros_txt = _esc_html(_format_ing_macros_preview(item.get("nutrients") or {}, dec_sep=dec_sep))
+            w_reason = _esc_html(str(item.get("weight_reason") or "").replace("_", " "))
+            row_html.append(
+                f'<div class="saffron-nutr-bd-row" data-saffron-nutr-ing-row data-ing-index="{idx}">'
+                f'<label class="saffron-nutr-bd-main">'
+                f'<input type="checkbox" class="saffron-ing-check" data-saffron-nutr-ing-include '
+                f'data-ing-index="{idx}" checked aria-label="Include {nm} in nutrition calculation" />'
+                f'<span class="saffron-nutr-bd-copy">'
+                f'<span class="saffron-nutr-bd-name">{nm}</span>'
+                f'<span class="saffron-nutr-bd-match">{food_nm}'
+                + (f' <span class="saffron-nutr-bd-badge">{_esc_html(src_short)}</span>' if src_short else "")
+                + f'</span></span></label>'
+                f'<span class="saffron-comp-input-wrap" title="Weight basis: {w_reason}">'
+                f'<input type="text" inputmode="decimal" class="saffron-nutr-input" '
+                f'data-saffron-nutr-ing-grams data-ing-index="{idx}" value="{_esc_html(grams_str)}" '
+                f'aria-label="Grams for {nm}" />'
+                f'<span class="saffron-nutr-unit">g</span>'
+                f'</span>'
+                f'<span class="saffron-nutr-bd-macros" data-saffron-nutr-ing-macros>{macros_txt}</span>'
+                f'</div>'
+            )
+        else:
+            lbl_txt = _esc_html(status_labels.get(status, status or "ignored"))
+            prefix = f"{amt} " if amt else ""
+            row_html.append(
+                f'<div class="saffron-nutr-bd-row is-muted">'
+                f'<span class="saffron-nutr-bd-copy">'
+                f'<span class="saffron-nutr-bd-name">{prefix}{nm}</span>'
+                f'</span>'
+                f'<span class="saffron-nutr-bd-badge">{lbl_txt}</span>'
+                f'</div>'
+            )
+
+    return (
+        f'<details class="saffron-nutr-breakdown" data-saffron-nutr-breakdown>'
+        f'<summary class="saffron-nutr-bd-summary">'
+        f'Ingredient breakdown ({matched_n}/{scalable_n} matched · inspect or adjust)'
+        f'</summary>'
+        f'<div class="saffron-nutr-bd-head">'
+        f'<span class="saffron-nutr-bd-status" data-saffron-nutr-bd-status>{_esc_html(status_text)}</span>'
+        f'<button type="button" class="saffron-chip-btn" data-saffron-nutr-ing-reset hidden>Reset ingredients</button>'
+        f'</div>'
+        f'<div class="saffron-nutr-bd-list">{"".join(row_html)}</div>'
+        f'</details>\n'
+    )
+
+
 def html_visit_recipe_nutrition_node(self: Any, node: recipe_nutrition_node) -> None:
     title = str(node.get("title") or "Nutrition")
     per = str(node.get("per") or "per serving")
@@ -557,6 +645,9 @@ def html_visit_recipe_nutrition_node(self: Any, node: recipe_nutrition_node) -> 
     total_g = profile.get("total_weight_g")
     serving_g = profile.get("serving_weight_g")
     components = list(profile.get("components") or [])
+    is_auto = bool(profile.get("is_auto_calculated"))
+    nutr_source = str(profile.get("nutrition_source") or profile.get("auto_nutrition_source") or "")
+    ingredient_breakdown = list(profile.get("ingredient_breakdown") or [])
 
     if _is_epub_translator(self):
         weight_summary = _nutrition_weight_summary(profile, dec_sep)
@@ -564,6 +655,10 @@ def html_visit_recipe_nutrition_node(self: Any, node: recipe_nutrition_node) -> 
         self.body.append(f'<h4 class="saffron-epub-group-title">{_esc_html(title)}</h4>\n')
         if weight_summary:
             self.body.append(f'<p class="saffron-epub-nutr-meta">{_esc_html(weight_summary)}</p>\n')
+        if is_auto and nutr_source:
+            self.body.append(
+                f'<p class="saffron-epub-nutr-meta">Auto-calculated from ingredients · {_esc_html(nutr_source)}</p>\n'
+            )
         if per_100g:
             serv_map = {str(x["label"]).lower(): x["formatted"] for x in per_serving}
             has_serv = bool(per_serving)
@@ -610,12 +705,25 @@ def html_visit_recipe_nutrition_node(self: Any, node: recipe_nutrition_node) -> 
             "totalWeightG": float(total_g),
             "servingWeightG": float(serving_g) if serving_g else None,
             "isEstimated": bool(profile.get("is_estimated")),
+            "isAutoCalculated": is_auto,
+            "nutritionSource": nutr_source,
+            "coverage": dict(profile.get("coverage") or {}),
             "components": components,
+            "ingredientBreakdown": ingredient_breakdown,
             "nutrientsPer100g": per_100g,
             "nutrientsTotal": list(profile.get("nutrients_total") or []),
             "nutrientsPerServing": per_serving,
         }
         payload_json = _json.dumps(payload, ensure_ascii=False).replace("</", r"<\/")
+        source_badge_html = (
+            f'<span class="saffron-nutr-source" data-saffron-nutr-source '
+            f'title="Nutrition source: {_esc_html(nutr_source)}">'
+            f'Auto-calculated · {_esc_html(nutr_source.split("(", 1)[0].strip() if nutr_source else "Ingredients")}'
+            f'</span>'
+            if is_auto
+            else ""
+        )
+        breakdown_html = _render_ingredient_breakdown_html(profile, dec_sep=dec_sep)
 
         comp_html = ""
         if components:
@@ -669,6 +777,7 @@ def html_visit_recipe_nutrition_node(self: Any, node: recipe_nutrition_node) -> 
             f'<div class="saffron-nutr-head">'
             f'<h4 class="saffron-subhead">{_esc_html(title)}</h4>'
             f'<div class="saffron-nutr-head-actions">'
+            f'{source_badge_html}'
             f'<span class="saffron-nutr-per" data-saffron-nutr-badge>{_esc_html(weight_label)}</span>'
             f'<button type="button" class="saffron-chip-btn saffron-add-mix-btn" data-saffron-add-to-mix title="Combine this dish with another recipe in the Mix Bowl">+ Add to Mix Bowl</button>'
             f'</div></div>\n'
@@ -696,6 +805,7 @@ def html_visit_recipe_nutrition_node(self: Any, node: recipe_nutrition_node) -> 
             f'<span class="saffron-nutr-pct" data-saffron-nutr-pct>{_esc_html(pct_str)}% of {_esc_html(total_g_str)} g</span>'
             f'</div>\n'
             f'<div class="saffron-nutr-grid">{"".join(cards)}</div>'
+            f'{breakdown_html}'
             f'<script type="application/json" data-saffron-nutrition-data>{payload_json}</script>'
             f'</div>\n'
         )
@@ -1105,7 +1215,11 @@ def latex_visit_recipe_nutrition_node(self: Any, node: recipe_nutrition_node) ->
     per_serving = list(profile.get("nutrients_per_serving") or [])
 
     if per_100g:
-        weight_summary = _esc_latex(_nutrition_weight_summary(profile, dec_sep))
+        ws_plain = _nutrition_weight_summary(profile, dec_sep)
+        if profile.get("is_auto_calculated") and profile.get("nutrition_source"):
+            src_txt = f"Auto-calculated from ingredients · {profile['nutrition_source']}"
+            ws_plain = f"{ws_plain} · {src_txt}" if ws_plain else src_txt
+        weight_summary = _esc_latex(ws_plain)
         cells_100 = " \\textbar{} ".join(
             f"\\textbf{{{_esc_latex(it['label'])}:}} {_esc_latex(it['formatted'])}"
             for it in per_100g
@@ -1265,6 +1379,8 @@ def _text_visit_nutrition(self: Any, node: recipe_nutrition_node) -> None:
         ws_txt = f" [{ws}]" if ws else ""
         r100 = ", ".join(f"{it['label']}: {it['formatted']}" for it in per_100g)
         self.add_text(f"{node.get('title') or 'Nutrition'}{ws_txt}\n")
+        if profile.get("is_auto_calculated") and profile.get("nutrition_source"):
+            self.add_text(f"  Source: Auto-calculated from ingredients ({profile['nutrition_source']})\n")
         self.add_text(f"  Per 100 g (mixed): {r100}\n")
         per_serving = list(profile.get("nutrients_per_serving") or [])
         if per_serving:
@@ -1449,6 +1565,12 @@ def _build_portable_recipe_children(card: recipe_card_node) -> list[nodes.Node]:
                 children.append(nodes.rubric(text=str(ch.get("title") or "Nutrition")))
                 if ws:
                     children.append(nodes.paragraph(text=ws))
+                if profile.get("is_auto_calculated") and profile.get("nutrition_source"):
+                    p_src = nodes.paragraph()
+                    p_src += nodes.emphasis(
+                        text=f"Auto-calculated from ingredients · {profile['nutrition_source']}"
+                    )
+                    children.append(p_src)
                 serv_map = {str(it["label"]).lower(): it["formatted"] for it in per_serving}
                 if per_serving:
                     nrows = [
