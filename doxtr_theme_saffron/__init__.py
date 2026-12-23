@@ -23,6 +23,8 @@ from doxtr_theme_core import (
 )
 
 from .directives import collect_all_recipes, register_saffron_directives
+from .jsonld_parser import JsonLdRecipeParser, find_rst_referenced_jsonld
+from .recipe_io import fork_recipe, import_recipe
 from .nutrition_db import (
     DEFAULT_NUTRITION_FIELDS,
     NutritionLookupEngine,
@@ -38,7 +40,7 @@ from .schema_recipe import (
     serialize_schema_rdf,
 )
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = PACKAGE_DIR / "assets"
@@ -573,6 +575,34 @@ def _on_config_inited_saffron(app: Any, config: Any) -> None:
             excl.append(pat)
     config.doxtr_image_exclude_patterns = excl
 
+    # Native standalone .jsonld recipe source parsing & backwards compatibility
+    native_jsonld = bool(getattr(config, "doxtr_theme_saffron_native_jsonld", True))
+    if not native_jsonld:
+        reg = getattr(app, "registry", None)
+        reg_suffix = getattr(reg, "source_suffix", None) if reg is not None else None
+        if isinstance(reg_suffix, dict):
+            reg_suffix.pop(".jsonld", None)
+        src_suffix = getattr(config, "source_suffix", None)
+        if isinstance(src_suffix, dict) and ".jsonld" in src_suffix:
+            config.source_suffix = {k: v for k, v in src_suffix.items() if k != ".jsonld"}
+        elif isinstance(src_suffix, (list, tuple, set)) and ".jsonld" in src_suffix:
+            config.source_suffix = [s for s in src_suffix if s != ".jsonld"]
+    else:
+        srcdir_raw = getattr(app, "srcdir", None)
+        if srcdir_raw:
+            exclude_patterns = list(getattr(config, "exclude_patterns", None) or [])
+            wrapped = find_rst_referenced_jsonld(
+                Path(str(srcdir_raw)),
+                existing_excludes=exclude_patterns,
+            )
+            changed = False
+            for rel_path in wrapped:
+                if rel_path not in exclude_patterns:
+                    exclude_patterns.append(rel_path)
+                    changed = True
+            if changed:
+                config.exclude_patterns = exclude_patterns
+
 
 def _copy_saffron_logos_to_outdir(app: Any) -> None:
     builder = getattr(app, "builder", None)
@@ -625,6 +655,13 @@ def setup(app: Any) -> dict[str, Any]:
     add_config_value_if_missing(app, "doxtr_theme_saffron_nutrition_warn_unmatched", True, "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_show_logo", True, "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_cookbook_meta", {}, "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_native_jsonld", True, "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_contribute_url", "", "html")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_contribute_branch", "main", "html")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_contribute_dir", "source", "html")
+
+    app.add_source_suffix(".jsonld", "saffron-recipe")
+    app.add_source_parser(JsonLdRecipeParser)
 
     register_saffron_directives(app)
     app.connect("config-inited", _on_config_inited_saffron, priority=150)
@@ -666,5 +703,9 @@ __all__ = [
     "compute_recipe_nutrition_from_ingredients",
     "load_bundled_ingredients",
     "collect_all_recipes",
+    "JsonLdRecipeParser",
+    "find_rst_referenced_jsonld",
+    "fork_recipe",
+    "import_recipe",
     "setup",
 ]

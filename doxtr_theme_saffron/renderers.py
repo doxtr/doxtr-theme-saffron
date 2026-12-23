@@ -184,6 +184,7 @@ def html_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
         f'<section class="saffron-recipe" id="{_esc_html(rid)}" '
         f'data-saffron-recipe="true" '
         f'data-recipe-id="{_esc_html(rid)}" '
+        f'data-recipe-docname="{_esc_html(str(node.get("docname") or ""))}" '
         f'data-recipe-title="{_esc_html(title)}" '
         f'data-base-servings="{base_servings:g}" '
         f'data-yield-unit="{_esc_html(yield_unit)}" '
@@ -296,6 +297,7 @@ def html_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
         '    <button type="button" class="saffron-action-btn" data-saffron-cook-mode aria-pressed="false" title="Distraction-free kitchen view">Cook Mode</button>\n'
         '    <button type="button" class="saffron-action-btn" data-saffron-copy-list title="Copy scaled ingredients to clipboard">Copy List</button>\n'
         '    <button type="button" class="saffron-action-btn" data-saffron-print title="Print recipe card with scaled quantities">Print</button>\n'
+        f'    <button type="button" class="saffron-action-btn saffron-remix-btn" data-saffron-remix-recipe="{_esc_html(rid)}" title="Copy &amp; edit this recipe as a new schema.org JSON-LD file">Remix</button>\n'
         + jsonld_btn
         + '  </div>\n'
         '</div>\n'

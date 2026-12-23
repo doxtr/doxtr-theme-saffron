@@ -20,12 +20,12 @@ from .nutrition_db import (
     import_usda_json,
     init_nutrition_db,
     lookup_openfoodfacts,
-    profile_to_schema_nutrition,
     resolve_latest_usda_zip_url,
     save_food_to_pantry,
     upsert_foods,
 )
 from .quantities import parse_weight_grams
+from .recipe_io import attach_nutrition_profile, fork_recipe, import_recipe
 from .schema_recipe import load_schema_recipe, schema_to_saffron_model
 
 
@@ -170,27 +170,7 @@ def _update_schema_nutrition_jsonld(
     schema_dict: dict[str, Any],
     profile: dict[str, Any],
 ) -> dict[str, Any]:
-    out = dict(schema_dict)
-    out.setdefault("@context", "https://schema.org")
-    out.setdefault("@type", "Recipe")
-    out["nutrition"] = profile_to_schema_nutrition(profile)
-    props: list[dict[str, Any]] = []
-    existing = out.get("additionalProperty")
-    if isinstance(existing, list):
-        for p in existing:
-            if isinstance(p, dict) and p.get("name") != "nutritionSource":
-                props.append(dict(p))
-    if profile.get("nutrition_source"):
-        props.append(
-            {
-                "@type": "PropertyValue",
-                "name": "nutritionSource",
-                "value": profile["nutrition_source"],
-            }
-        )
-    if props:
-        out["additionalProperty"] = props
-    return out
+    return attach_nutrition_profile(schema_dict, profile)
 
 
 def _cmd_compute(args: argparse.Namespace) -> int:
@@ -263,6 +243,69 @@ def _cmd_compute(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_recipe_import(args: argparse.Namespace) -> int:
+    try:
+        result = import_recipe(
+            args.source,
+            out_dir=Path(args.out).expanduser(),
+            slug=args.slug,
+            title=args.title,
+            fmt=args.format,
+            download_image=bool(args.download_image),
+            images_dir=Path(args.images_dir).expanduser() if args.images_dir else None,
+            with_rst=bool(args.with_rst),
+            compute_nutrition=bool(args.compute_nutrition),
+            db_path=_resolve_db_arg(args.db) if args.db else None,
+            pantry_path=Path(args.pantry).expanduser() if args.pantry else None,
+            force=bool(args.force),
+        )
+    except (FileNotFoundError, FileExistsError, ValueError, RuntimeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
+
+    print(f"Imported '{result['title']}' ({result['format']})")
+    print(f"  JSON-LD : {result['output_path']}")
+    if result.get("rst_path"):
+        print(f"  RST     : {result['rst_path']}")
+    if result.get("image_path"):
+        print(f"  Image   : {result['image_path']}")
+    print(f"  Parsed  : {result['ingredients_count']} ingredients, {result['steps_count']} steps")
+    if result.get("nutrition_computed"):
+        print("  Nutr.   : Auto-calculated from ingredients")
+    return 0
+
+
+def _cmd_recipe_fork(args: argparse.Namespace) -> int:
+    try:
+        result = fork_recipe(
+            Path(args.source_file).expanduser(),
+            out_dir=Path(args.out).expanduser() if args.out else None,
+            title=args.title,
+            slug=args.slug,
+            author=args.author,
+            servings=args.servings,
+            with_rst=bool(args.with_rst),
+            force=bool(args.force),
+        )
+    except (FileNotFoundError, FileExistsError, ValueError, RuntimeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
+
+    print(f"Forked '{result['title']}' from {result['is_based_on']}")
+    print(f"  JSON-LD : {result['output_path']}")
+    if result.get("rst_path"):
+        print(f"  RST     : {result['rst_path']}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="doxtr-saffron",
@@ -313,6 +356,37 @@ def build_parser() -> argparse.ArgumentParser:
     p_cmp.add_argument("--output", help="Write updated JSON-LD recipe to a separate output file.")
     p_cmp.add_argument("--json", action="store_true", help="Output JSON.")
     p_cmp.set_defaults(func=_cmd_compute)
+
+    rec = sub.add_parser("recipe", help="Import external recipes or fork existing local recipes.")
+    r_sub = rec.add_subparsers(dest="action", required=True)
+
+    r_imp = r_sub.add_parser("import", help="Import a recipe from a URL or local file into clean .jsonld.")
+    r_imp.add_argument("source", help="Recipe URL (http/https) or local file (.html, .jsonld, .ttl, .txt).")
+    r_imp.add_argument("--out", default=".", help="Output chapter directory (default: current directory).")
+    r_imp.add_argument("--slug", help="Custom output slug / filename stem.")
+    r_imp.add_argument("--title", help="Override recipe title.")
+    r_imp.add_argument("--format", help="Explicit input format override.")
+    r_imp.add_argument("--download-image", action="store_true", help="Download hero image locally and rewrite image.url.")
+    r_imp.add_argument("--images-dir", help="Target directory for --download-image (default: <out>/../images).")
+    r_imp.add_argument("--with-rst", action="store_true", help="Also generate a companion .rst wrapper.")
+    r_imp.add_argument("--compute-nutrition", action="store_true", help="Calculate nutrition facts from ingredients.")
+    r_imp.add_argument("--db", help="Path to SQLite nutrition DB (for --compute-nutrition).")
+    r_imp.add_argument("--pantry", help="Path to project pantry.json / pantry.yaml (for --compute-nutrition).")
+    r_imp.add_argument("--force", action="store_true", help="Overwrite existing output file(s).")
+    r_imp.add_argument("--json", action="store_true", help="Output JSON summary.")
+    r_imp.set_defaults(func=_cmd_recipe_import)
+
+    r_fork = r_sub.add_parser("fork", help="Clone an existing local recipe with a new ID, title, and isBasedOn link.")
+    r_fork.add_argument("source_file", help="Path to existing local recipe file.")
+    r_fork.add_argument("--out", help="Output directory (default: same folder as source).")
+    r_fork.add_argument("--title", help="Title for the forked recipe.")
+    r_fork.add_argument("--slug", help="Slug / filename stem for the forked recipe.")
+    r_fork.add_argument("--author", help="Override author name.")
+    r_fork.add_argument("--servings", help="Override recipe yield/servings.")
+    r_fork.add_argument("--with-rst", action="store_true", help="Also generate a companion .rst wrapper.")
+    r_fork.add_argument("--force", action="store_true", help="Overwrite existing output file(s).")
+    r_fork.add_argument("--json", action="store_true", help="Output JSON summary.")
+    r_fork.set_defaults(func=_cmd_recipe_fork)
 
     return parser
 

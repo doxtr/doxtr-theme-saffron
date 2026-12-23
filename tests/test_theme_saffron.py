@@ -1253,3 +1253,351 @@ def test_sphinx_auto_nutrition_all_builders(tmp_path: Path) -> None:
     assert "Auto-calculated from ingredients" in " ".join(
         "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in conf_out.rglob("*.conf")).split()
     )
+
+
+def test_native_jsonld_parser_glob_and_all_builders(tmp_path: Path) -> None:
+    import io
+    from PIL import Image
+
+    src = tmp_path / "src"
+    (src / "images").mkdir(parents=True)
+    (src / "mains").mkdir()
+    (src / "legacy").mkdir()
+
+    img_path = src / "images" / "dish.png"
+    Image.new("RGB", (64, 48), color=(180, 90, 50)).save(img_path)
+
+    (src / "conf.py").write_text(
+        'project = "NativeJsonLd"\n'
+        'author = "Chef"\n'
+        'extensions = ["doxtr_theme_saffron"]\n'
+        'doxtr_theme_saffron_nutrition_mode = "auto"\n',
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text(
+        "Native Cookbook\n===============\n\n"
+        ".. recipe-index::\n   :title: All Dishes\n\n"
+        ".. toctree::\n\n   mains/index\n   legacy/index\n",
+        encoding="utf-8",
+    )
+    (src / "mains" / "index.rst").write_text(
+        "Mains\n=====\n\n.. toctree::\n   :glob:\n\n   *\n",
+        encoding="utf-8",
+    )
+    native_recipe = {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "identifier": "garlic-pasta",
+        "name": "Garlic Olive Oil Pasta",
+        "description": "Fast weeknight pasta.",
+        "recipeYield": "2 servings",
+        "prepTime": "PT5M",
+        "cookTime": "PT15M",
+        "recipeCategory": "Mains",
+        "recipeCuisine": "Italian",
+        "image": {"@type": "ImageObject", "url": "../images/dish.png", "caption": "Garlic pasta"},
+        "recipeIngredient": ["200 g spaghetti", "2 tbsp olive oil", "2 cloves garlic"],
+        "recipeInstructions": [{"@type": "HowToStep", "text": "Cook pasta for 9 min and toss with garlic oil."}],
+    }
+    (src / "mains" / "garlic-pasta.jsonld").write_text(json.dumps(native_recipe, indent=2), encoding="utf-8")
+
+    # Legacy wrappers: same-stem pair + explicit :file: reference (must emit ZERO collision/orphan warnings)
+    (src / "legacy" / "index.rst").write_text(
+        "Legacy\n======\n\n.. toctree::\n\n   same-stem\n   wrapper\n",
+        encoding="utf-8",
+    )
+    same_stem_json = {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "identifier": "same-stem-dish",
+        "name": "Same Stem Dish",
+        "recipeYield": "2 servings",
+        "recipeIngredient": ["100 g bread flour", "60 ml water"],
+        "recipeInstructions": [{"@type": "HowToStep", "text": "Mix and bake."}],
+    }
+    (src / "legacy" / "same-stem.jsonld").write_text(json.dumps(same_stem_json), encoding="utf-8")
+    (src / "legacy" / "same-stem.rst").write_text(
+        "Same Stem Dish\n==============\n\n.. recipe::\n   :file: same-stem.jsonld\n",
+        encoding="utf-8",
+    )
+    ext_json = {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "identifier": "ext-soup",
+        "name": "External Soup",
+        "recipeYield": "2 servings",
+        "recipeIngredient": ["200 ml water", "1 tbsp olive oil"],
+        "recipeInstructions": [{"@type": "HowToStep", "text": "Warm gently."}],
+    }
+    (src / "legacy" / "ext-soup.jsonld").write_text(json.dumps(ext_json), encoding="utf-8")
+    (src / "legacy" / "wrapper.rst").write_text(
+        "Wrapper Soup\n============\n\n.. recipe::\n   :file: ext-soup.jsonld\n",
+        encoding="utf-8",
+    )
+
+    warn_buf = io.StringIO()
+    html_out = tmp_path / "html"
+    app_html = Sphinx(
+        src, src, html_out, tmp_path / "dt_h", buildername="html", warning=warn_buf, status=io.StringIO()
+    )
+    app_html.build(force_all=True)
+    warnings_txt = warn_buf.getvalue()
+    assert "multiple files found" not in warnings_txt, warnings_txt
+    assert "isn't included in any toctree" not in warnings_txt, warnings_txt
+    assert "RemovedInSphinx10Warning" not in warnings_txt, warnings_txt
+
+    pasta_html = (html_out / "mains" / "garlic-pasta.html").read_text(encoding="utf-8")
+    assert "Garlic Olive Oil Pasta" in pasta_html
+    assert 'data-saffron-remix-recipe="garlic-pasta"' in pasta_html
+    assert 'data-recipe-docname="mains/garlic-pasta"' in pasta_html
+    assert "dish.png" in pasta_html
+    assert (html_out / "_images" / "dish.png").is_file()
+    assert (html_out / "_static" / "recipes" / "garlic-pasta.jsonld").is_file()
+
+    # Check index includes all 3 recipes (1 native + 2 legacy)
+    idx_html = (html_out / "index.html").read_text(encoding="utf-8")
+    for title in ("Garlic Olive Oil Pasta", "Same Stem Dish", "External Soup"):
+        assert title in idx_html
+
+    # EPUB3: zero Remix button, zero JS, valid XML
+    epub_out = tmp_path / "epub"
+    Sphinx(src, src, epub_out, tmp_path / "dt_e", buildername="epub").build(force_all=True)
+    ep = next(epub_out.glob("*.epub"))
+    with zipfile.ZipFile(ep) as zf:
+        pasta_xhtml = next(zf.read(n).decode("utf-8") for n in zf.namelist() if n.endswith("garlic-pasta.xhtml"))
+        assert "Garlic Olive Oil Pasta" in pasta_xhtml
+        assert "data-saffron-remix-recipe" not in pasta_xhtml
+        assert "<script" not in pasta_xhtml
+        assert "<button" not in pasta_xhtml
+
+    # LaTeX, Text, Hugo, Confluence
+    tex_out = tmp_path / "latex"
+    Sphinx(src, src, tex_out, tmp_path / "dt_l", buildername="latex").build(force_all=True)
+    assert "Garlic Olive Oil Pasta" in next(tex_out.glob("*.tex")).read_text(encoding="utf-8")
+
+    txt_out = tmp_path / "text"
+    Sphinx(src, src, txt_out, tmp_path / "dt_t", buildername="text").build(force_all=True)
+    assert "Garlic Olive Oil Pasta" in (txt_out / "mains" / "garlic-pasta.txt").read_text(encoding="utf-8")
+
+    hugo_out = tmp_path / "hugo"
+    Sphinx(
+        src,
+        src,
+        hugo_out,
+        tmp_path / "dt_hu",
+        buildername="hugo",
+        confoverrides={"extensions": ["doxtr_theme_saffron", "doxtr_hugo"]},
+    ).build(force_all=True)
+    assert "Garlic Olive Oil Pasta" in "\n".join(p.read_text(encoding="utf-8") for p in hugo_out.rglob("*.md"))
+
+    conf_out = tmp_path / "conf"
+    Sphinx(
+        src,
+        src,
+        conf_out,
+        tmp_path / "dt_c",
+        buildername="confluence",
+        confoverrides={
+            "extensions": ["doxtr_theme_saffron", "sphinxcontrib.confluencebuilder", "sphinxcontrib.mermaid"],
+            "confluence_publish": False,
+        },
+    ).build(force_all=True)
+    assert "Garlic Olive Oil Pasta" in "\n".join(
+        p.read_text(encoding="utf-8", errors="ignore") for p in conf_out.rglob("*.conf")
+    )
+
+    # Disabling native jsonld removes .jsonld from source_suffix
+    html_off = tmp_path / "html_off"
+    app_off = Sphinx(
+        src,
+        src,
+        html_off,
+        tmp_path / "dt_off",
+        buildername="html",
+        confoverrides={"doxtr_theme_saffron_native_jsonld": False},
+    )
+    assert ".jsonld" not in app_off.config.source_suffix
+
+
+def test_cli_recipe_import_and_fork(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import io
+    from datetime import date
+    from doxtr_theme_saffron.cli import main as cli_main
+    from doxtr_theme_saffron import recipe_io
+
+    # 1) Local JSON-LD import + overwrite guard
+    raw_json = tmp_path / "src.jsonld"
+    raw_json.write_text(
+        json.dumps(
+            {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Tomato &amp; Basil Pasta",
+                "description": "<p>Bright &amp; simple.</p>",
+                "recipeYield": "2 servings",
+                "recipeIngredient": ["200 g spaghetti", "2 tbsp olive oil"],
+                "recipeInstructions": [
+                    {
+                        "@type": "HowToSection",
+                        "name": "Cook",
+                        "itemListElement": [{"@type": "HowToStep", "text": "<b>Boil</b> for 9 min."}],
+                    }
+                ],
+                "review": [{"author": "Noise"}],
+                "video": {"name": "Ad"},
+                "publisher": {"name": "Blog"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    out_mains = tmp_path / "book" / "source" / "mains"
+    assert cli_main(["recipe", "import", str(raw_json), "--out", str(out_mains), "--json"]) == 0
+    imp1 = json.loads(capsys.readouterr().out)
+    doc1 = json.loads(Path(imp1["output_path"]).read_text(encoding="utf-8"))
+    assert doc1["name"] == "Tomato & Basil Pasta"
+    assert doc1["description"] == "Bright & simple."
+    assert doc1["recipeInstructions"] == [{"@type": "HowToStep", "text": "Boil for 9 min."}]
+    assert "review" not in doc1 and "video" not in doc1 and "publisher" not in doc1
+    assert doc1["isBasedOn"] == "src.jsonld"
+    # Overwrite rejected without --force
+    assert cli_main(["recipe", "import", str(raw_json), "--out", str(out_mains)]) == 2
+    capsys.readouterr()
+
+    # 2) Local food-blog HTML with ld+json + --compute-nutrition + --with-rst
+    blog_html = tmp_path / "blog.html"
+    blog_html.write_text(
+        "<html><head>"
+        '<script type="application/ld+json">'
+        '{"@context":"https://schema.org","@graph":[{"@type":"WebPage"},'
+        '{"@type":"Recipe","name":"Lemon Oil Toast","recipeYield":"1 serving",'
+        '"recipeIngredient":["2 tbsp olive oil","100 g bread flour"],'
+        '"recipeInstructions":["Brush bread and toast for 5 min."],"review":[{"rating":5}]}]}'
+        "</script></head><body>lots of blog story</body></html>",
+        encoding="utf-8",
+    )
+    assert (
+        cli_main(
+            [
+                "recipe",
+                "import",
+                str(blog_html),
+                "--out",
+                str(out_mains),
+                "--compute-nutrition",
+                "--with-rst",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    imp2 = json.loads(capsys.readouterr().out)
+    assert imp2["nutrition_computed"] is True
+    assert imp2["rst_path"] and Path(imp2["rst_path"]).is_file()
+    doc2 = json.loads(Path(imp2["output_path"]).read_text(encoding="utf-8"))
+    assert doc2["nutrition"]["@type"] == "NutritionInformation"
+    assert "calories" in doc2["nutrition"]["calories"]
+    assert "review" not in doc2
+
+    # 3) Local Microdata HTML
+    md_html = tmp_path / "microdata.html"
+    md_html.write_text(
+        '<div itemscope itemtype="https://schema.org/Recipe">'
+        '<h1 itemprop="name">Quick Salad</h1>'
+        '<span itemprop="recipeIngredient">100 g spinach</span>'
+        '<div itemprop="recipeInstructions">Toss well.</div>'
+        "</div>",
+        encoding="utf-8",
+    )
+    assert cli_main(["recipe", "import", str(md_html), "--out", str(out_mains), "--json"]) == 0
+    imp3 = json.loads(capsys.readouterr().out)
+    assert imp3["format"] == "microdata"
+    assert imp3["slug"] == "quick-salad"
+
+    # 4) Mocked HTTP URL + mocked image download
+    class _FakeResp(io.BytesIO):
+        def __init__(self, body: bytes, ctype: str) -> None:
+            super().__init__(body)
+            self.headers = {"Content-Type": ctype}
+
+        def __enter__(self) -> "_FakeResp":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        @property
+        def info(self) -> Any:
+            return self
+
+    class _FakeHeaders(dict):
+        def get_content_charset(self) -> str:
+            return "utf-8"
+
+    def _fake_urlopen(req: Any, timeout: int = 20) -> _FakeResp:
+        url = req.full_url if hasattr(req, "full_url") else str(req)
+        if url.endswith("/hero"):
+            r = _FakeResp(b"\x89PNG\r\n\x1a\nfakeimg", "image/png")
+            r.headers = _FakeHeaders({"Content-Type": "image/png"})
+            return r
+        html_body = (
+            '<script type="application/ld+json">'
+            '{"@context":"https://schema.org","@type":"Recipe","name":"Remote Soup",'
+            '"image":"https://example.org/hero","recipeIngredient":["300 ml water"],'
+            '"recipeInstructions":["Boil water."]}</script>'
+        ).encode("utf-8")
+        r = _FakeResp(html_body, "text/html; charset=utf-8")
+        r.headers = _FakeHeaders({"Content-Type": "text/html; charset=utf-8"})
+        return r
+
+    monkeypatch.setattr(recipe_io.urllib.request, "urlopen", _fake_urlopen)
+    assert (
+        cli_main(
+            [
+                "recipe",
+                "import",
+                "https://example.org/soup",
+                "--out",
+                str(out_mains),
+                "--download-image",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    imp4 = json.loads(capsys.readouterr().out)
+    assert imp4["image_path"] and Path(imp4["image_path"]).is_file()
+    doc4 = json.loads(Path(imp4["output_path"]).read_text(encoding="utf-8"))
+    assert doc4["image"]["url"] == "../images/remote-soup.png"
+    assert doc4["isBasedOn"] == "https://example.org/soup"
+
+    # 5) Fork across chapter folders rewrites relative image path & records isBasedOn
+    out_soups = tmp_path / "book" / "source" / "soups"
+    assert (
+        cli_main(
+            [
+                "recipe",
+                "fork",
+                imp4["output_path"],
+                "--out",
+                str(out_soups),
+                "--title",
+                "Spicy Remote Soup",
+                "--author",
+                "Fork Author",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    fork_res = json.loads(capsys.readouterr().out)
+    fork_doc = json.loads(Path(fork_res["output_path"]).read_text(encoding="utf-8"))
+    assert fork_doc["identifier"] == "spicy-remote-soup"
+    assert fork_doc["name"] == "Spicy Remote Soup"
+    assert fork_doc["datePublished"] == date.today().isoformat()
+    assert fork_doc["author"] == {"@type": "Person", "name": "Fork Author"}
+    assert "remote-soup" in fork_doc["isBasedOn"]
+    assert fork_doc["image"]["url"] == "../images/remote-soup.png"

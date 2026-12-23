@@ -311,6 +311,480 @@ def build_step_inline_nodes(text: str) -> list[nodes.Node]:
     return out
 
 
+def populate_card_from_schema(
+    env: Any,
+    card: recipe_card_node,
+    model: dict[str, Any],
+    *,
+    source_file: Path | None = None,
+) -> tuple[list[str], list[dict[str, str]]]:
+    """Populate a ``recipe_card_node`` from a normalized Saffron schema model."""
+    image_arg = str(model.get("image") or "").strip()
+    image_rel = ""
+    if image_arg:
+        if image_arg.startswith(("http://", "https://", "data:")):
+            hero = recipe_hero_node()
+            hero["classes"] = ["saffron-recipe-hero-media"]
+            img_node = nodes.image(
+                uri=image_arg,
+                alt=str(model.get("image_alt") or model.get("title") or ""),
+                classes=["saffron-recipe-hero-img", "no-auto-image-adapt"],
+            )
+            hero += img_node
+            card += hero
+        else:
+            img_uri = image_arg
+            if source_file is not None:
+                doc_dir = Path(env.doc2path(env.docname)).parent
+                resolved = (source_file.parent / image_arg).resolve()
+                if resolved.is_file():
+                    img_uri = os.path.relpath(resolved, doc_dir).replace(os.sep, "/")
+            relfn, _absfn = env.relfn2path(img_uri)
+            image_rel = relfn
+            hero = recipe_hero_node()
+            hero["classes"] = ["saffron-recipe-hero-media"]
+            img_node = nodes.image(
+                uri=img_uri,
+                alt=str(model.get("image_alt") or model.get("title") or ""),
+                classes=["saffron-recipe-hero-img", "no-auto-image-adapt"],
+            )
+            env.images.add_file(env.docname, relfn)
+            hero += img_node
+            card += hero
+    card["image"] = image_rel
+
+    ing_items = list(model.get("ingredients") or [])
+    if ing_items:
+        ing_node = recipe_ingredients_node()
+        ing_node["classes"] = ["saffron-ingredients-block"]
+        ing_node["group"] = ""
+        ing_node["items"] = ing_items
+        card += ing_node
+
+    step_strs = list(model.get("steps") or [])
+    if step_strs:
+        steps_node = recipe_steps_node()
+        steps_node["classes"] = ["saffron-steps-block"]
+        steps_node["title"] = ""
+        for idx, stext in enumerate(step_strs, start=1):
+            snode = recipe_step_node()
+            snode["number"] = idx
+            para = nodes.paragraph()
+            for inl in build_step_inline_nodes(stext):
+                para += inl
+            snode += para
+            steps_node += snode
+        card += steps_node
+
+    equip_items = list(model.get("equipment") or [])
+    if equip_items:
+        enode = recipe_equipment_node()
+        enode["classes"] = ["saffron-equipment-block"]
+        enode["title"] = "Equipment"
+        enode["items"] = equip_items
+        card += enode
+
+    nutr_data = model.get("nutrition")
+    if isinstance(nutr_data, dict):
+        nnode = recipe_nutrition_node()
+        nnode["classes"] = ["saffron-nutrition-block"]
+        nnode["title"] = str(nutr_data.get("title") or "Nutrition")
+        nnode["per"] = str(nutr_data.get("per") or "per serving")
+        nnode["rows"] = list(nutr_data.get("rows") or [])
+        nnode["components"] = list(nutr_data.get("components") or [])
+        nnode["total_weight_raw"] = str(nutr_data.get("total_weight_raw") or "")
+        nnode["serving_weight_raw"] = str(nutr_data.get("serving_weight_raw") or "")
+        nnode["basis"] = ""
+        card += nnode
+
+    note_items = list(model.get("notes") or [])
+    for note in note_items:
+        nt = str(note.get("note_type") or "tip").lower()
+        ntitle = str(note.get("title") or "Kitchen Note")
+        ntext = str(note.get("text") or "")
+        if not ntext:
+            continue
+        rnote = recipe_note_node()
+        rnote["classes"] = ["saffron-note", f"saffron-note-{_slugify(nt)}"]
+        rnote["note_type"] = nt
+        rnote["title"] = ntitle
+        rnote += nodes.paragraph(text=ntext)
+        card += rnote
+
+    return equip_items, note_items
+
+
+def finalize_recipe_card(
+    env: Any,
+    card: recipe_card_node,
+    *,
+    schema_format: str,
+    base_schema: dict[str, Any] | None = None,
+    equipment_override: list[str] | None = None,
+    notes_override: list[dict[str, str]] | None = None,
+    lineno: int | None = None,
+) -> list[nodes.Node]:
+    """Finalize nutrition, timers, schema JSON-LD, and environment registry entry for a recipe card."""
+    config = env.config
+    recipe_id = str(card["recipe_id"])
+    title = str(card["title"])
+    base_servings = float(card["base_servings"])
+    yield_unit = str(card["yield_unit"])
+    decimal_sep = str(card["decimal_sep"])
+
+    schema_url = str(getattr(config, "doxtr_theme_saffron_schema_url", SCHEMA_ORG_RECIPE_URL) or SCHEMA_ORG_RECIPE_URL)
+    export_jsonld = bool(getattr(config, "doxtr_theme_saffron_export_jsonld", True))
+    prefix = "../" * env.docname.count("/")
+    jsonld_href = f"{prefix}_static/recipes/{recipe_id}.jsonld"
+    card["schema_url"] = schema_url
+    card["schema_format"] = schema_format
+    card["jsonld_href"] = jsonld_href
+    card["export_jsonld"] = export_jsonld
+
+    all_ingredients = _collect_ingredients_from_node(card)
+
+    est_weight_g = 0.0
+    for ing in all_ingredients:
+        qty = ing.get("quantity") or {}
+        if not ing.get("scalable") or qty.get("value") is None:
+            continue
+        q_val = float(qty["value"])
+        q_unit = str(qty.get("unit") or "")
+        q_dim = qty.get("dimension")
+        try:
+            if q_dim == "mass" and q_unit:
+                est_weight_g += convert_unit(q_val, q_unit, "g")
+            elif q_dim == "volume" and q_unit:
+                est_weight_g += convert_unit(q_val, q_unit, "ml")
+        except ValueError:
+            pass
+    est_weight_opt = est_weight_g if est_weight_g > 0 else None
+
+    inferred_dec = "."
+    if decimal_sep == "auto":
+        comma_count = sum(
+            1 for i in all_ingredients if i.get("quantity", {}).get("decimal_style") == ","
+        )
+        dot_count = sum(
+            1
+            for i in all_ingredients
+            if i.get("quantity", {}).get("decimal_style") == "."
+            and ("." in str(i.get("amount_raw", "")))
+        )
+        if comma_count > dot_count:
+            inferred_dec = ","
+    else:
+        inferred_dec = decimal_sep
+    card["effective_decimal_sep"] = inferred_dec
+
+    timer_idx = 0
+    for tnode in card.findall(recipe_timer_node):
+        tnode["recipe_id"] = recipe_id
+        tnode["recipe_title"] = title
+        tnode["pill_index"] = timer_idx
+        timer_idx += 1
+
+    step_texts: list[str] = []
+    for snode in card.findall(recipe_step_node):
+        txt = " ".join(snode.astext().split())
+        if txt:
+            step_texts.append(txt)
+
+    equipment_items = list(equipment_override or [])
+    if not equipment_items:
+        for enode in card.findall(recipe_equipment_node):
+            equipment_items.extend(str(x) for x in enode.get("items") or [] if str(x).strip())
+
+    note_items = list(notes_override or [])
+    if not note_items:
+        for nnode in card.findall(recipe_note_node):
+            ntxt = " ".join(nnode.astext().split())
+            if ntxt:
+                note_items.append(
+                    {
+                        "note_type": str(nnode.get("note_type") or "tip"),
+                        "title": str(nnode.get("title") or "Kitchen Note"),
+                        "text": ntxt,
+                    }
+                )
+
+    nutrition_rows: list[tuple[str, str]] = []
+    primary_nutrition_profile: dict[str, Any] | None = None
+    nutr_nodes = list(card.findall(recipe_nutrition_node))
+    effective_nutr_mode = str(
+        card.get("nutrition_mode")
+        or getattr(config, "doxtr_theme_saffron_nutrition_mode", "auto")
+        or "auto"
+    ).strip().lower()
+    nutr_fields = list(
+        getattr(config, "doxtr_theme_saffron_nutrition_fields", DEFAULT_NUTRITION_FIELDS)
+        or DEFAULT_NUTRITION_FIELDS
+    )
+    warn_unmatched = bool(getattr(config, "doxtr_theme_saffron_nutrition_warn_unmatched", True))
+    cooked_weight_g = parse_weight_grams(card.get("cooked_weight"))
+
+    # Compute manual nutrition profile(s) first if present
+    for nnode in nutr_nodes:
+        explicit_total_g = parse_weight_grams(nnode.get("total_weight_raw")) or cooked_weight_g
+        explicit_serv_g = parse_weight_grams(nnode.get("serving_weight_raw"))
+        effective_per = str(nnode.get("basis") or nnode.get("per") or "per serving")
+        profile = compute_mixed_nutrition(
+            list(nnode.get("rows") or []),
+            components=list(nnode.get("components") or []) or None,
+            per=effective_per,
+            base_servings=base_servings,
+            yield_unit=yield_unit,
+            total_weight_g=explicit_total_g,
+            serving_weight_g=explicit_serv_g,
+            estimated_weight_g=est_weight_opt,
+            decimal_sep=inferred_dec,
+        )
+        nnode["nutrition_profile"] = profile
+        nnode["effective_decimal_sep"] = inferred_dec
+        nnode["recipe_id"] = recipe_id
+        nnode["recipe_title"] = title
+
+    # Hybrid Option C: automatic ingredient-based calculation + breakdown attachment
+    if effective_nutr_mode != "off" and all_ingredients:
+        force_auto = (effective_nutr_mode == "ingredients") or any(
+            bool(n.get("auto_from_ingredients")) for n in nutr_nodes
+        )
+        need_auto_engine = (effective_nutr_mode in ("auto", "ingredients")) or force_auto
+        if need_auto_engine:
+            first_nnode = nutr_nodes[0] if nutr_nodes else None
+            auto_total_g = (
+                (parse_weight_grams(first_nnode.get("total_weight_raw")) if first_nnode is not None else None)
+                or cooked_weight_g
+            )
+            auto_serv_g = (
+                parse_weight_grams(first_nnode.get("serving_weight_raw"))
+                if first_nnode is not None
+                else None
+            )
+            engine = _get_nutrition_engine(env)
+            auto_profile = compute_recipe_nutrition_from_ingredients(
+                all_ingredients,
+                base_servings=base_servings,
+                yield_unit=yield_unit,
+                engine=engine,
+                total_weight_g=auto_total_g,
+                serving_weight_g=auto_serv_g,
+                decimal_sep=inferred_dec,
+                nutrient_fields=nutr_fields,
+            )
+            has_auto_values = bool(auto_profile.get("nutrients_per_100g") or auto_profile.get("nutrients_per_serving"))
+            if not nutr_nodes and effective_nutr_mode in ("auto", "ingredients") and has_auto_values:
+                synth = recipe_nutrition_node()
+                synth["classes"] = ["saffron-nutrition-block"]
+                synth["title"] = "Nutrition"
+                synth["per"] = auto_profile["per"]
+                synth_rows = [
+                    (str(it["label"]), str(it["formatted"]))
+                    for it in (auto_profile["nutrients_per_serving"] or auto_profile["nutrients_per_100g"])
+                ]
+                synth["rows"] = synth_rows
+                synth["components"] = []
+                synth["total_weight_raw"] = ""
+                synth["serving_weight_raw"] = ""
+                synth["basis"] = ""
+                synth["auto_from_ingredients"] = True
+                synth["nutrition_profile"] = auto_profile
+                synth["effective_decimal_sep"] = inferred_dec
+                synth["recipe_id"] = recipe_id
+                synth["recipe_title"] = title
+                card += synth
+                nutr_nodes = [synth]
+                if warn_unmatched and auto_profile["coverage"]["unmatched_names"]:
+                    logger.warning(
+                        "saffron nutrition: unmatched ingredients in '%s' (%s): %s",
+                        title,
+                        recipe_id,
+                        ", ".join(auto_profile["coverage"]["unmatched_names"]),
+                        location=(env.docname, lineno),
+                    )
+            elif nutr_nodes and force_auto and has_auto_values:
+                target_node = nutr_nodes[0]
+                target_node["per"] = auto_profile["per"]
+                target_node["rows"] = [
+                    (str(it["label"]), str(it["formatted"]))
+                    for it in (auto_profile["nutrients_per_serving"] or auto_profile["nutrients_per_100g"])
+                ]
+                target_node["components"] = []
+                target_node["nutrition_profile"] = auto_profile
+                target_node["effective_decimal_sep"] = inferred_dec
+                target_node["recipe_id"] = recipe_id
+                target_node["recipe_title"] = title
+                if warn_unmatched and auto_profile["coverage"]["unmatched_names"]:
+                    logger.warning(
+                        "saffron nutrition: unmatched ingredients in '%s' (%s): %s",
+                        title,
+                        recipe_id,
+                        ", ".join(auto_profile["coverage"]["unmatched_names"]),
+                        location=(env.docname, lineno),
+                    )
+            elif nutr_nodes and effective_nutr_mode == "auto":
+                # Preserve manual nutrition values while exposing inspectable breakdown
+                manual_prof = dict(nutr_nodes[0].get("nutrition_profile") or {})
+                manual_prof["ingredient_breakdown"] = auto_profile["ingredient_breakdown"]
+                manual_prof["coverage"] = auto_profile["coverage"]
+                manual_prof["auto_nutrition_source"] = auto_profile["nutrition_source"]
+                nutr_nodes[0]["nutrition_profile"] = manual_prof
+
+    for nnode in nutr_nodes:
+        prof = nnode.get("nutrition_profile")
+        if primary_nutrition_profile is None and isinstance(prof, dict):
+            primary_nutrition_profile = prof
+        nutrition_rows.extend(nnode.get("rows", []))
+
+    store = _ensure_recipe_store(env)
+    entries = store.setdefault(env.docname, [])
+    record: dict[str, Any] = {
+        "id": recipe_id,
+        "docname": env.docname,
+        "title": title,
+        "subtitle": card["subtitle"],
+        "summary": card["summary"],
+        "base_servings": base_servings,
+        "servings_raw": card["servings_raw"],
+        "yield_unit": yield_unit,
+        "prep_raw": card["prep_raw"],
+        "cook_raw": card["cook_raw"],
+        "rest_raw": card["rest_raw"],
+        "total_raw": card["total_raw"],
+        "prep_min": card["prep_min"],
+        "cook_min": card["cook_min"],
+        "rest_min": card["rest_min"],
+        "total_min": card["total_min"],
+        "difficulty": card["difficulty"],
+        "course": card["course"],
+        "cuisine": card["cuisine"],
+        "diets": list(card["diets"]),
+        "tags": list(card["tags"]),
+        "season": card["season"],
+        "temp": card["temp"],
+        "image": card["image"],
+        "image_alt": card["image_alt"],
+        "author": card["author"],
+        "source": card["source"],
+        "date": card["date"],
+        "rating": card["rating"],
+        "ingredients": [
+            {
+                "name": ing["name"],
+                "amount_raw": ing["amount_raw"],
+                "note": ing.get("note", ""),
+                "group": ing["group"],
+            }
+            for ing in all_ingredients
+        ],
+        "ingredient_names": [ing["name"] for ing in all_ingredients if ing["name"]],
+        "steps_count": len(step_texts),
+        "steps_plain": step_texts,
+        "equipment": equipment_items,
+        "notes": note_items,
+        "nutrition": [{"label": k, "value": v} for k, v in nutrition_rows],
+        "nutrition_profile": primary_nutrition_profile,
+        "estimated_weight_g": round(est_weight_opt, 2) if est_weight_opt else None,
+        "iso_prep": format_iso_duration(card["prep_min"]),
+        "iso_cook": format_iso_duration(card["cook_min"]),
+        "iso_total": format_iso_duration(card["total_min"]),
+        "schema_format": schema_format,
+        "schema_url": schema_url,
+        "jsonld_href": jsonld_href,
+    }
+    record["schema_jsonld"] = saffron_to_schema_jsonld(
+        record,
+        base_schema=base_schema,
+        image_url=(
+            base_schema.get("image")
+            if isinstance(base_schema, dict)
+            and isinstance(base_schema.get("image"), str)
+            and base_schema["image"].startswith(("http://", "https://"))
+            else (f"../../_images/{Path(card['image']).name}" if card["image"] else None)
+        ),
+    )
+    entries[:] = [e for e in entries if e.get("id") != recipe_id]
+    entries.append(record)
+    card["recipe_record"] = record
+    return [card]
+
+
+def build_recipe_card_from_schema(
+    env: Any,
+    schema_dict: dict[str, Any],
+    *,
+    detected_fmt: str,
+    source_file: Path | None = None,
+    overrides: dict[str, Any] | None = None,
+    extra_classes: tuple[str, ...] | list[str] = (),
+    lineno: int | None = None,
+) -> tuple[recipe_card_node, dict[str, Any]]:
+    """Build, populate, and finalize a ``recipe_card_node`` from a schema.org/Recipe dict."""
+    config = env.config
+    unit_system = str(getattr(config, "doxtr_theme_saffron_unit_system", "original") or "original")
+    decimal_sep = str(getattr(config, "doxtr_theme_saffron_decimal_separator", "auto") or "auto")
+    smart_units = bool(getattr(config, "doxtr_theme_saffron_smart_units", True))
+
+    model = schema_to_saffron_model(
+        schema_dict,
+        overrides=overrides or {},
+        default_author=str(getattr(config, "author", "") or ""),
+    )
+    card = recipe_card_node()
+    card["ids"] = [model["id"]]
+    card["classes"] = ["saffron-recipe", *extra_classes]
+    for key in (
+        "title",
+        "subtitle",
+        "summary",
+        "base_servings",
+        "servings_raw",
+        "yield_unit",
+        "prep_raw",
+        "cook_raw",
+        "rest_raw",
+        "total_raw",
+        "prep_min",
+        "cook_min",
+        "rest_min",
+        "total_min",
+        "difficulty",
+        "course",
+        "cuisine",
+        "diets",
+        "tags",
+        "season",
+        "temp",
+        "author",
+        "source",
+        "date",
+        "rating",
+        "image_alt",
+    ):
+        card[key] = model[key]
+    card["recipe_id"] = model["id"]
+    card["nutrition_mode"] = str(model.get("nutrition_mode") or "")
+    card["cooked_weight"] = str(model.get("cooked_weight") or "")
+    card["unit_system"] = unit_system
+    card["decimal_sep"] = decimal_sep
+    card["smart_units"] = smart_units
+    card["docname"] = env.docname
+
+    equip_items, note_items = populate_card_from_schema(
+        env, card, model, source_file=source_file
+    )
+    finalize_recipe_card(
+        env,
+        card,
+        schema_format=detected_fmt,
+        base_schema=schema_dict,
+        equipment_override=equip_items,
+        notes_override=note_items,
+        lineno=lineno,
+    )
+    return card, model
+
+
 class RecipeDirective(Directive):
     """Primary ``.. recipe::`` directive backed by ``https://schema.org/Recipe``.
 
@@ -383,99 +857,7 @@ class RecipeDirective(Directive):
         *,
         source_file: Path | None = None,
     ) -> tuple[list[str], list[dict[str, str]]]:
-        image_arg = str(model.get("image") or "").strip()
-        image_rel = ""
-        if image_arg:
-            if image_arg.startswith(("http://", "https://", "data:")):
-                hero = recipe_hero_node()
-                hero["classes"] = ["saffron-recipe-hero-media"]
-                img_node = nodes.image(
-                    uri=image_arg,
-                    alt=str(model.get("image_alt") or model.get("title") or ""),
-                    classes=["saffron-recipe-hero-img", "no-auto-image-adapt"],
-                )
-                hero += img_node
-                card += hero
-            else:
-                img_uri = image_arg
-                if source_file is not None:
-                    doc_dir = Path(env.doc2path(env.docname)).parent
-                    resolved = (source_file.parent / image_arg).resolve()
-                    if resolved.is_file():
-                        img_uri = os.path.relpath(resolved, doc_dir).replace(os.sep, "/")
-                relfn, _absfn = env.relfn2path(img_uri)
-                image_rel = relfn
-                hero = recipe_hero_node()
-                hero["classes"] = ["saffron-recipe-hero-media"]
-                img_node = nodes.image(
-                    uri=img_uri,
-                    alt=str(model.get("image_alt") or model.get("title") or ""),
-                    classes=["saffron-recipe-hero-img", "no-auto-image-adapt"],
-                )
-                env.images.add_file(env.docname, relfn)
-                hero += img_node
-                card += hero
-        card["image"] = image_rel
-
-        ing_items = list(model.get("ingredients") or [])
-        if ing_items:
-            ing_node = recipe_ingredients_node()
-            ing_node["classes"] = ["saffron-ingredients-block"]
-            ing_node["group"] = ""
-            ing_node["items"] = ing_items
-            card += ing_node
-
-        step_strs = list(model.get("steps") or [])
-        if step_strs:
-            steps_node = recipe_steps_node()
-            steps_node["classes"] = ["saffron-steps-block"]
-            steps_node["title"] = ""
-            for idx, stext in enumerate(step_strs, start=1):
-                snode = recipe_step_node()
-                snode["number"] = idx
-                para = nodes.paragraph()
-                for inl in build_step_inline_nodes(stext):
-                    para += inl
-                snode += para
-                steps_node += snode
-            card += steps_node
-
-        equip_items = list(model.get("equipment") or [])
-        if equip_items:
-            enode = recipe_equipment_node()
-            enode["classes"] = ["saffron-equipment-block"]
-            enode["title"] = "Equipment"
-            enode["items"] = equip_items
-            card += enode
-
-        nutr_data = model.get("nutrition")
-        if isinstance(nutr_data, dict):
-            nnode = recipe_nutrition_node()
-            nnode["classes"] = ["saffron-nutrition-block"]
-            nnode["title"] = str(nutr_data.get("title") or "Nutrition")
-            nnode["per"] = str(nutr_data.get("per") or "per serving")
-            nnode["rows"] = list(nutr_data.get("rows") or [])
-            nnode["components"] = list(nutr_data.get("components") or [])
-            nnode["total_weight_raw"] = str(nutr_data.get("total_weight_raw") or "")
-            nnode["serving_weight_raw"] = str(nutr_data.get("serving_weight_raw") or "")
-            nnode["basis"] = ""
-            card += nnode
-
-        note_items = list(model.get("notes") or [])
-        for note in note_items:
-            nt = str(note.get("note_type") or "tip").lower()
-            ntitle = str(note.get("title") or "Kitchen Note")
-            ntext = str(note.get("text") or "")
-            if not ntext:
-                continue
-            rnote = recipe_note_node()
-            rnote["classes"] = ["saffron-note", f"saffron-note-{_slugify(nt)}"]
-            rnote["note_type"] = nt
-            rnote["title"] = ntitle
-            rnote += nodes.paragraph(text=ntext)
-            card += rnote
-
-        return equip_items, note_items
+        return populate_card_from_schema(env, card, model, source_file=source_file)
 
     def _finalize_card(
         self,
@@ -487,288 +869,15 @@ class RecipeDirective(Directive):
         equipment_override: list[str] | None = None,
         notes_override: list[dict[str, str]] | None = None,
     ) -> list[nodes.Node]:
-        config = env.config
-        recipe_id = str(card["recipe_id"])
-        title = str(card["title"])
-        base_servings = float(card["base_servings"])
-        yield_unit = str(card["yield_unit"])
-        decimal_sep = str(card["decimal_sep"])
-
-        schema_url = str(getattr(config, "doxtr_theme_saffron_schema_url", SCHEMA_ORG_RECIPE_URL) or SCHEMA_ORG_RECIPE_URL)
-        export_jsonld = bool(getattr(config, "doxtr_theme_saffron_export_jsonld", True))
-        prefix = "../" * env.docname.count("/")
-        jsonld_href = f"{prefix}_static/recipes/{recipe_id}.jsonld"
-        card["schema_url"] = schema_url
-        card["schema_format"] = schema_format
-        card["jsonld_href"] = jsonld_href
-        card["export_jsonld"] = export_jsonld
-
-        all_ingredients = _collect_ingredients_from_node(card)
-
-        est_weight_g = 0.0
-        for ing in all_ingredients:
-            qty = ing.get("quantity") or {}
-            if not ing.get("scalable") or qty.get("value") is None:
-                continue
-            q_val = float(qty["value"])
-            q_unit = str(qty.get("unit") or "")
-            q_dim = qty.get("dimension")
-            try:
-                if q_dim == "mass" and q_unit:
-                    est_weight_g += convert_unit(q_val, q_unit, "g")
-                elif q_dim == "volume" and q_unit:
-                    est_weight_g += convert_unit(q_val, q_unit, "ml")
-            except ValueError:
-                pass
-        est_weight_opt = est_weight_g if est_weight_g > 0 else None
-
-        inferred_dec = "."
-        if decimal_sep == "auto":
-            comma_count = sum(
-                1 for i in all_ingredients if i.get("quantity", {}).get("decimal_style") == ","
-            )
-            dot_count = sum(
-                1
-                for i in all_ingredients
-                if i.get("quantity", {}).get("decimal_style") == "."
-                and ("." in str(i.get("amount_raw", "")))
-            )
-            if comma_count > dot_count:
-                inferred_dec = ","
-        else:
-            inferred_dec = decimal_sep
-        card["effective_decimal_sep"] = inferred_dec
-
-        timer_idx = 0
-        for tnode in card.findall(recipe_timer_node):
-            tnode["recipe_id"] = recipe_id
-            tnode["recipe_title"] = title
-            tnode["pill_index"] = timer_idx
-            timer_idx += 1
-
-        step_texts: list[str] = []
-        for snode in card.findall(recipe_step_node):
-            txt = " ".join(snode.astext().split())
-            if txt:
-                step_texts.append(txt)
-
-        equipment_items = list(equipment_override or [])
-        if not equipment_items:
-            for enode in card.findall(recipe_equipment_node):
-                equipment_items.extend(str(x) for x in enode.get("items") or [] if str(x).strip())
-
-        note_items = list(notes_override or [])
-        if not note_items:
-            for nnode in card.findall(recipe_note_node):
-                ntxt = " ".join(nnode.astext().split())
-                if ntxt:
-                    note_items.append(
-                        {
-                            "note_type": str(nnode.get("note_type") or "tip"),
-                            "title": str(nnode.get("title") or "Kitchen Note"),
-                            "text": ntxt,
-                        }
-                    )
-
-        nutrition_rows: list[tuple[str, str]] = []
-        primary_nutrition_profile: dict[str, Any] | None = None
-        nutr_nodes = list(card.findall(recipe_nutrition_node))
-        effective_nutr_mode = str(
-            card.get("nutrition_mode")
-            or getattr(config, "doxtr_theme_saffron_nutrition_mode", "auto")
-            or "auto"
-        ).strip().lower()
-        nutr_fields = list(
-            getattr(config, "doxtr_theme_saffron_nutrition_fields", DEFAULT_NUTRITION_FIELDS)
-            or DEFAULT_NUTRITION_FIELDS
-        )
-        warn_unmatched = bool(getattr(config, "doxtr_theme_saffron_nutrition_warn_unmatched", True))
-        cooked_weight_g = parse_weight_grams(card.get("cooked_weight"))
-
-        # Compute manual nutrition profile(s) first if present
-        for nnode in nutr_nodes:
-            explicit_total_g = parse_weight_grams(nnode.get("total_weight_raw")) or cooked_weight_g
-            explicit_serv_g = parse_weight_grams(nnode.get("serving_weight_raw"))
-            effective_per = str(nnode.get("basis") or nnode.get("per") or "per serving")
-            profile = compute_mixed_nutrition(
-                list(nnode.get("rows") or []),
-                components=list(nnode.get("components") or []) or None,
-                per=effective_per,
-                base_servings=base_servings,
-                yield_unit=yield_unit,
-                total_weight_g=explicit_total_g,
-                serving_weight_g=explicit_serv_g,
-                estimated_weight_g=est_weight_opt,
-                decimal_sep=inferred_dec,
-            )
-            nnode["nutrition_profile"] = profile
-            nnode["effective_decimal_sep"] = inferred_dec
-            nnode["recipe_id"] = recipe_id
-            nnode["recipe_title"] = title
-
-        # Hybrid Option C: automatic ingredient-based calculation + breakdown attachment
-        if effective_nutr_mode != "off" and all_ingredients:
-            force_auto = (effective_nutr_mode == "ingredients") or any(
-                bool(n.get("auto_from_ingredients")) for n in nutr_nodes
-            )
-            need_auto_engine = (effective_nutr_mode in ("auto", "ingredients")) or force_auto
-            if need_auto_engine:
-                first_nnode = nutr_nodes[0] if nutr_nodes else None
-                auto_total_g = (
-                    (parse_weight_grams(first_nnode.get("total_weight_raw")) if first_nnode is not None else None)
-                    or cooked_weight_g
-                )
-                auto_serv_g = (
-                    parse_weight_grams(first_nnode.get("serving_weight_raw"))
-                    if first_nnode is not None
-                    else None
-                )
-                engine = _get_nutrition_engine(env)
-                auto_profile = compute_recipe_nutrition_from_ingredients(
-                    all_ingredients,
-                    base_servings=base_servings,
-                    yield_unit=yield_unit,
-                    engine=engine,
-                    total_weight_g=auto_total_g,
-                    serving_weight_g=auto_serv_g,
-                    decimal_sep=inferred_dec,
-                    nutrient_fields=nutr_fields,
-                )
-                has_auto_values = bool(auto_profile.get("nutrients_per_100g") or auto_profile.get("nutrients_per_serving"))
-                if not nutr_nodes and effective_nutr_mode in ("auto", "ingredients") and has_auto_values:
-                    synth = recipe_nutrition_node()
-                    synth["classes"] = ["saffron-nutrition-block"]
-                    synth["title"] = "Nutrition"
-                    synth["per"] = auto_profile["per"]
-                    synth_rows = [
-                        (str(it["label"]), str(it["formatted"]))
-                        for it in (auto_profile["nutrients_per_serving"] or auto_profile["nutrients_per_100g"])
-                    ]
-                    synth["rows"] = synth_rows
-                    synth["components"] = []
-                    synth["total_weight_raw"] = ""
-                    synth["serving_weight_raw"] = ""
-                    synth["basis"] = ""
-                    synth["auto_from_ingredients"] = True
-                    synth["nutrition_profile"] = auto_profile
-                    synth["effective_decimal_sep"] = inferred_dec
-                    synth["recipe_id"] = recipe_id
-                    synth["recipe_title"] = title
-                    card += synth
-                    nutr_nodes = [synth]
-                    if warn_unmatched and auto_profile["coverage"]["unmatched_names"]:
-                        logger.warning(
-                            "saffron nutrition: unmatched ingredients in '%s' (%s): %s",
-                            title,
-                            recipe_id,
-                            ", ".join(auto_profile["coverage"]["unmatched_names"]),
-                            location=(env.docname, getattr(self, "lineno", None)),
-                        )
-                elif nutr_nodes and force_auto and has_auto_values:
-                    target_node = nutr_nodes[0]
-                    target_node["per"] = auto_profile["per"]
-                    target_node["rows"] = [
-                        (str(it["label"]), str(it["formatted"]))
-                        for it in (auto_profile["nutrients_per_serving"] or auto_profile["nutrients_per_100g"])
-                    ]
-                    target_node["components"] = []
-                    target_node["nutrition_profile"] = auto_profile
-                    target_node["effective_decimal_sep"] = inferred_dec
-                    target_node["recipe_id"] = recipe_id
-                    target_node["recipe_title"] = title
-                    if warn_unmatched and auto_profile["coverage"]["unmatched_names"]:
-                        logger.warning(
-                            "saffron nutrition: unmatched ingredients in '%s' (%s): %s",
-                            title,
-                            recipe_id,
-                            ", ".join(auto_profile["coverage"]["unmatched_names"]),
-                            location=(env.docname, getattr(self, "lineno", None)),
-                        )
-                elif nutr_nodes and effective_nutr_mode == "auto":
-                    # Preserve manual nutrition values while exposing inspectable breakdown
-                    manual_prof = dict(nutr_nodes[0].get("nutrition_profile") or {})
-                    manual_prof["ingredient_breakdown"] = auto_profile["ingredient_breakdown"]
-                    manual_prof["coverage"] = auto_profile["coverage"]
-                    manual_prof["auto_nutrition_source"] = auto_profile["nutrition_source"]
-                    nutr_nodes[0]["nutrition_profile"] = manual_prof
-
-        for nnode in nutr_nodes:
-            prof = nnode.get("nutrition_profile")
-            if primary_nutrition_profile is None and isinstance(prof, dict):
-                primary_nutrition_profile = prof
-            nutrition_rows.extend(nnode.get("rows", []))
-
-        store = _ensure_recipe_store(env)
-        entries = store.setdefault(env.docname, [])
-        record: dict[str, Any] = {
-            "id": recipe_id,
-            "docname": env.docname,
-            "title": title,
-            "subtitle": card["subtitle"],
-            "summary": card["summary"],
-            "base_servings": base_servings,
-            "servings_raw": card["servings_raw"],
-            "yield_unit": yield_unit,
-            "prep_raw": card["prep_raw"],
-            "cook_raw": card["cook_raw"],
-            "rest_raw": card["rest_raw"],
-            "total_raw": card["total_raw"],
-            "prep_min": card["prep_min"],
-            "cook_min": card["cook_min"],
-            "rest_min": card["rest_min"],
-            "total_min": card["total_min"],
-            "difficulty": card["difficulty"],
-            "course": card["course"],
-            "cuisine": card["cuisine"],
-            "diets": list(card["diets"]),
-            "tags": list(card["tags"]),
-            "season": card["season"],
-            "temp": card["temp"],
-            "image": card["image"],
-            "image_alt": card["image_alt"],
-            "author": card["author"],
-            "source": card["source"],
-            "date": card["date"],
-            "rating": card["rating"],
-            "ingredients": [
-                {
-                    "name": ing["name"],
-                    "amount_raw": ing["amount_raw"],
-                    "note": ing.get("note", ""),
-                    "group": ing["group"],
-                }
-                for ing in all_ingredients
-            ],
-            "ingredient_names": [ing["name"] for ing in all_ingredients if ing["name"]],
-            "steps_count": len(step_texts),
-            "steps_plain": step_texts,
-            "equipment": equipment_items,
-            "notes": note_items,
-            "nutrition": [{"label": k, "value": v} for k, v in nutrition_rows],
-            "nutrition_profile": primary_nutrition_profile,
-            "estimated_weight_g": round(est_weight_opt, 2) if est_weight_opt else None,
-            "iso_prep": format_iso_duration(card["prep_min"]),
-            "iso_cook": format_iso_duration(card["cook_min"]),
-            "iso_total": format_iso_duration(card["total_min"]),
-            "schema_format": schema_format,
-            "schema_url": schema_url,
-            "jsonld_href": jsonld_href,
-        }
-        record["schema_jsonld"] = saffron_to_schema_jsonld(
-            record,
+        return finalize_recipe_card(
+            env,
+            card,
+            schema_format=schema_format,
             base_schema=base_schema,
-            image_url=(
-                base_schema.get("image")
-                if isinstance(base_schema, dict)
-                and isinstance(base_schema.get("image"), str)
-                and base_schema["image"].startswith(("http://", "https://"))
-                else (f"../../_images/{Path(card['image']).name}" if card["image"] else None)
-            ),
+            equipment_override=equipment_override,
+            notes_override=notes_override,
+            lineno=getattr(self, "lineno", None),
         )
-        entries[:] = [e for e in entries if e.get("id") != recipe_id]
-        entries.append(record)
-        card["recipe_record"] = record
-        return [card]
 
     def run(self) -> list[nodes.Node]:
         env = self.state.document.settings.env
@@ -820,62 +929,16 @@ class RecipeDirective(Directive):
                 if Path(arg_t).suffix.lower() not in _SCHEMA_FILE_EXTS:
                     overrides.setdefault("title", arg_t)
 
-            model = schema_to_saffron_model(
-                schema_dict,
-                overrides=overrides,
-                default_author=str(getattr(config, "author", "") or ""),
-            )
-            card = recipe_card_node()
-            card["ids"] = [model["id"]]
-            card["classes"] = ["saffron-recipe", *self.options.get("class", [])]
-            for key in (
-                "title",
-                "subtitle",
-                "summary",
-                "base_servings",
-                "servings_raw",
-                "yield_unit",
-                "prep_raw",
-                "cook_raw",
-                "rest_raw",
-                "total_raw",
-                "prep_min",
-                "cook_min",
-                "rest_min",
-                "total_min",
-                "difficulty",
-                "course",
-                "cuisine",
-                "diets",
-                "tags",
-                "season",
-                "temp",
-                "author",
-                "source",
-                "date",
-                "rating",
-                "image_alt",
-            ):
-                card[key] = model[key]
-            card["recipe_id"] = model["id"]
-            card["nutrition_mode"] = str(model.get("nutrition_mode") or "")
-            card["cooked_weight"] = str(model.get("cooked_weight") or "")
-            card["unit_system"] = unit_system
-            card["decimal_sep"] = decimal_sep
-            card["smart_units"] = smart_units
-            card["docname"] = env.docname
-
-            equip_items, note_items = self._populate_card_from_schema(
-                env, card, model, source_file=source_file
-            )
-            return self._finalize_card(
+            card, _model = build_recipe_card_from_schema(
                 env,
-                card,
-                schema_format=detected_fmt,
-                base_schema=schema_dict,
-                equipment_override=equip_items,
-                notes_override=note_items,
+                schema_dict,
+                detected_fmt=detected_fmt,
+                source_file=source_file,
+                overrides=overrides,
+                extra_classes=list(self.options.get("class", [])),
+                lineno=getattr(self, "lineno", None),
             )
+            return [card]
 
         # Mode 3: Classic RST child-directive syntax (100% backwards-compatible)
         if not self.arguments:

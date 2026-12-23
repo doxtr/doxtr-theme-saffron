@@ -70,7 +70,7 @@ jobs:
             bash -euo pipefail -c '
               trap "chown -R \"${HOST_UID}:${HOST_GID}\" /workspaces/docs/doxamples/build 2>/dev/null || true" EXIT
               pip install --upgrade "doxtr-theme-core>=0.9.0" "doxtr-html-layout-core>=0.5.0" "doxtr-pdf-layout-core>=0.2.0" "doxtr-epub-layout-core>=0.2.0" "rdflib>=7.0" "beautifulsoup4>=4.12"
-              pip install --upgrade "doxtr-html-layout-saffron>=0.4.0" || pip install --no-deps "git+https://github.com/doxtr/doxtr-html-layout-saffron.git"
+              pip install --upgrade "doxtr-html-layout-saffron>=0.5.0" || pip install --no-deps "git+https://github.com/doxtr/doxtr-html-layout-saffron.git"
               for pkg in doxtr-epub-layout-saffron doxtr-pdf-layout-saffron; do
                 pip install --upgrade "${pkg}>=0.3.0" || pip install --no-deps "git+https://github.com/doxtr/${pkg}.git"
               done
