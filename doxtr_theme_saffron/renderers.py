@@ -12,6 +12,7 @@ Supports:
 from __future__ import annotations
 
 import html as _html
+import json as _json
 import re
 from typing import Any
 
@@ -475,28 +476,190 @@ def html_depart_recipe_equipment_node(self: Any, node: recipe_equipment_node) ->
     pass
 
 
+def _nutrition_weight_summary(profile: dict[str, Any], dec_sep: str = ".") -> str:
+    total_g = profile.get("total_weight_g")
+    if not total_g:
+        return ""
+    est_prefix = "est. " if profile.get("is_estimated") else ""
+    total_str = format_number(float(total_g), decimal_sep=dec_sep) + " g"
+    comps = profile.get("components") or []
+    if comps:
+        parts = []
+        for comp in comps:
+            cw = comp.get("weight_g")
+            cw_str = format_number(float(cw), decimal_sep=dec_sep) + " g" if cw else ""
+            nm = str(comp.get("name") or "")
+            parts.append(f"{nm} {cw_str}".strip())
+        return f"Mixed total: {total_str} ({' + '.join(parts)})"
+    return f"Mixed total: {est_prefix}{total_str}"
+
+
 def html_visit_recipe_nutrition_node(self: Any, node: recipe_nutrition_node) -> None:
     title = str(node.get("title") or "Nutrition")
     per = str(node.get("per") or "per serving")
     rows = list(node.get("rows") or [])
+    profile = node.get("nutrition_profile") or {}
+    dec_sep = str(node.get("effective_decimal_sep") or ".")
+    per_100g = list(profile.get("nutrients_per_100g") or [])
+    per_serving = list(profile.get("nutrients_per_serving") or [])
+    total_g = profile.get("total_weight_g")
+    serving_g = profile.get("serving_weight_g")
+    components = list(profile.get("components") or [])
+
     if _is_epub_translator(self):
-        r_html = "".join(f"<tr><th>{_esc_html(k)}</th><td>{_esc_html(v)}</td></tr>" for k, v in rows)
+        weight_summary = _nutrition_weight_summary(profile, dec_sep)
+        self.body.append('<div class="saffron-epub-nutrition">\n')
+        self.body.append(f'<h4 class="saffron-epub-group-title">{_esc_html(title)}</h4>\n')
+        if weight_summary:
+            self.body.append(f'<p class="saffron-epub-nutr-meta">{_esc_html(weight_summary)}</p>\n')
+        if per_100g:
+            serv_map = {str(x["label"]).lower(): x["formatted"] for x in per_serving}
+            has_serv = bool(per_serving)
+            head_serv = f"<th>{_esc_html(per)}</th>" if has_serv else ""
+            self.body.append(
+                f'<table><thead><tr><th>Nutrient</th>{head_serv}<th>Per 100 g (mixed)</th></tr></thead><tbody>'
+            )
+            for item in per_100g:
+                lbl = str(item["label"])
+                v100 = str(item["formatted"])
+                if has_serv:
+                    vs = str(serv_map.get(lbl.lower(), ""))
+                    self.body.append(
+                        f"<tr><th>{_esc_html(lbl)}</th><td>{_esc_html(vs)}</td><td><strong>{_esc_html(v100)}</strong></td></tr>"
+                    )
+                else:
+                    self.body.append(
+                        f"<tr><th>{_esc_html(lbl)}</th><td><strong>{_esc_html(v100)}</strong></td></tr>"
+                    )
+            self.body.append("</tbody></table></div>\n")
+        else:
+            r_html = "".join(f"<tr><th>{_esc_html(k)}</th><td>{_esc_html(v)}</td></tr>" for k, v in rows)
+            self.body.append(f"<table><tbody>{r_html}</tbody></table></div>\n")
+        raise nodes.SkipNode
+
+    # Interactive HTML5 Nutrition & Mixed Portion Calculator
+    if per_100g and total_g:
+        rid = str(node.get("recipe_id") or "recipe")
+        rtitle = str(node.get("recipe_title") or "")
+        default_eaten = float(serving_g) if (serving_g and float(serving_g) > 0) else 100.0
+        default_eaten_str = format_number(default_eaten, decimal_sep=dec_sep)
+        total_g_str = format_number(float(total_g), decimal_sep=dec_sep)
+        est_badge = "est. " if profile.get("is_estimated") else ""
+        weight_label = f"{est_badge}{total_g_str} g mixed"
+
+        # Embed clean JSON payload for client-side mixed-portion calculator & Mix Bowl
+        payload = {
+            "recipeId": rid,
+            "recipeTitle": rtitle,
+            "per": per,
+            "decimalSep": dec_sep,
+            "baseServings": profile.get("base_servings", 1),
+            "yieldUnit": profile.get("yield_unit", "servings"),
+            "totalWeightG": float(total_g),
+            "servingWeightG": float(serving_g) if serving_g else None,
+            "isEstimated": bool(profile.get("is_estimated")),
+            "components": components,
+            "nutrientsPer100g": per_100g,
+            "nutrientsTotal": list(profile.get("nutrients_total") or []),
+            "nutrientsPerServing": per_serving,
+        }
+        payload_json = _json.dumps(payload, ensure_ascii=False).replace("</", r"<\/")
+
+        comp_html = ""
+        if components:
+            comp_rows = []
+            for idx, comp in enumerate(components):
+                c_name = _esc_html(comp.get("name") or f"Component {idx + 1}")
+                c_w = float(comp.get("weight_g") or 0.0)
+                c_w_str = format_number(c_w, decimal_sep=dec_sep)
+                c_basis = "per 100 g" if comp.get("basis") == "per_100g" else "whole component"
+                comp_rows.append(
+                    f'<label class="saffron-comp-row">'
+                    f'<span class="saffron-comp-name">{c_name} <small>({_esc_html(c_basis)})</small></span>'
+                    f'<span class="saffron-comp-input-wrap">'
+                    f'<input type="text" inputmode="decimal" class="saffron-nutr-input" '
+                    f'data-saffron-comp-weight data-comp-index="{idx}" value="{_esc_html(c_w_str)}" '
+                    f'aria-label="Weight in grams for {c_name}" />'
+                    f'<span class="saffron-nutr-unit">g</span>'
+                    f'</span></label>'
+                )
+            comp_html = '<div class="saffron-comp-list">' + "".join(comp_rows) + "</div>\n"
+
+        cards = []
+        for item in per_100g:
+            lbl = str(item["label"])
+            v100 = str(item["formatted"])
+            init_val = float(item["value"]) * (default_eaten / 100.0)
+            init_unit = str(item.get("unit") or "")
+            init_num = format_number(init_val, decimal_sep=dec_sep)
+            init_disp = f"{init_num} {init_unit}".strip()
+            cards.append(
+                f'<div class="saffron-nutr-item" data-saffron-nutr-card data-nutr-label="{_esc_html(lbl)}">'
+                f'<span class="saffron-nutr-val" data-saffron-nutr-val>{_esc_html(init_disp)}</span>'
+                f'<span class="saffron-nutr-lbl">{_esc_html(lbl)}</span>'
+                f'<span class="saffron-nutr-per100" data-saffron-nutr-per100>Per 100 g: {_esc_html(v100)}</span>'
+                f'</div>'
+            )
+
+        serv_btn = ""
+        if serving_g and float(serving_g) > 0:
+            sg_str = format_number(float(serving_g), decimal_sep=dec_sep)
+            serv_btn = (
+                f'<button type="button" class="saffron-chip-btn" '
+                f'data-saffron-nutr-preset="serving">1 serving ({_esc_html(sg_str)} g)</button>'
+            )
+        pct_val = (default_eaten / float(total_g)) * 100.0
+        pct_str = format_number(pct_val, decimal_sep=dec_sep)
+
         self.body.append(
-            f'<div class="saffron-epub-nutrition"><h4 class="saffron-epub-group-title">{_esc_html(title)} ({_esc_html(per)})</h4>'
-            f'<table><tbody>{r_html}</tbody></table></div>\n'
-        )
-    else:
-        cards = "".join(
-            f'<div class="saffron-nutr-item"><span class="saffron-nutr-val">{_esc_html(v)}</span>'
-            f'<span class="saffron-nutr-lbl">{_esc_html(k)}</span></div>'
-            for k, v in rows
-        )
-        self.body.append(
-            f'<div class="saffron-nutrition"><div class="saffron-nutr-head">'
+            f'<div class="saffron-nutrition saffron-nutrition-mixed" data-saffron-nutrition="true" '
+            f'data-recipe-id="{_esc_html(rid)}" data-decimal-sep="{_esc_html(dec_sep)}">'
+            f'<div class="saffron-nutr-head">'
             f'<h4 class="saffron-subhead">{_esc_html(title)}</h4>'
-            f'<span class="saffron-nutr-per">{_esc_html(per)}</span></div>'
-            f'<div class="saffron-nutr-grid">{cards}</div></div>\n'
+            f'<div class="saffron-nutr-head-actions">'
+            f'<span class="saffron-nutr-per" data-saffron-nutr-badge>{_esc_html(weight_label)}</span>'
+            f'<button type="button" class="saffron-chip-btn saffron-add-mix-btn" data-saffron-add-to-mix title="Combine this dish with another recipe in the Mix Bowl">+ Add to Mix Bowl</button>'
+            f'</div></div>\n'
+            f'{comp_html}'
+            f'<div class="saffron-nutr-calc" role="region" aria-label="Mixed portion nutrition calculator">'
+            f'<label class="saffron-nutr-field">'
+            f'<span>Portion eaten</span>'
+            f'<span class="saffron-comp-input-wrap">'
+            f'<input type="text" inputmode="decimal" class="saffron-nutr-input" '
+            f'data-saffron-nutr-eaten value="{_esc_html(default_eaten_str)}" aria-label="Grams eaten of mixed dish" />'
+            f'<span class="saffron-nutr-unit">g</span>'
+            f'</span></label>'
+            f'<label class="saffron-nutr-field">'
+            f'<span>Total mixed weight</span>'
+            f'<span class="saffron-comp-input-wrap">'
+            f'<input type="text" inputmode="decimal" class="saffron-nutr-input" '
+            f'data-saffron-nutr-total-weight value="{_esc_html(total_g_str)}" aria-label="Total cooked mixed weight in grams" />'
+            f'<span class="saffron-nutr-unit">g</span>'
+            f'</span></label>'
+            f'<div class="saffron-nutr-presets">'
+            f'<button type="button" class="saffron-chip-btn" data-saffron-nutr-preset="100">100 g</button>'
+            f'{serv_btn}'
+            f'<button type="button" class="saffron-chip-btn" data-saffron-nutr-preset="batch">Full mix</button>'
+            f'</div>'
+            f'<span class="saffron-nutr-pct" data-saffron-nutr-pct>{_esc_html(pct_str)}% of {_esc_html(total_g_str)} g</span>'
+            f'</div>\n'
+            f'<div class="saffron-nutr-grid">{"".join(cards)}</div>'
+            f'<script type="application/json" data-saffron-nutrition-data>{payload_json}</script>'
+            f'</div>\n'
         )
+        raise nodes.SkipNode
+
+    cards = "".join(
+        f'<div class="saffron-nutr-item"><span class="saffron-nutr-val">{_esc_html(v)}</span>'
+        f'<span class="saffron-nutr-lbl">{_esc_html(k)}</span></div>'
+        for k, v in rows
+    )
+    self.body.append(
+        f'<div class="saffron-nutrition"><div class="saffron-nutr-head">'
+        f'<h4 class="saffron-subhead">{_esc_html(title)}</h4>'
+        f'<span class="saffron-nutr-per">{_esc_html(per)}</span></div>'
+        f'<div class="saffron-nutr-grid">{cards}</div></div>\n'
+    )
     raise nodes.SkipNode
 
 
@@ -751,11 +914,18 @@ def html_visit_recipe_timer_node(self: Any, node: recipe_timer_node) -> None:
     if _is_epub_translator(self):
         self.body.append(f'<span class="saffron-epub-timer">{_esc_html(lbl)}</span>')
         raise nodes.SkipNode
+    rid = str(node.get("recipe_id") or "recipe")
+    rtitle = str(node.get("recipe_title") or "")
+    pidx = node.get("pill_index")
+    timer_key = f"{rid}::{pidx}" if pidx is not None else f"{rid}::{lbl}"
     self.body.append(
         f'<button type="button" class="saffron-timer-pill" '
         f'data-saffron-timer-seconds="{secs}" '
+        f'data-saffron-timer-key="{_esc_html(timer_key)}" '
+        f'data-recipe-id="{_esc_html(rid)}" '
+        f'data-recipe-title="{_esc_html(rtitle)}" '
         f'data-timer-label="{_esc_html(lbl)}" '
-        f'title="Click to start/pause {secs // 60} min timer">'
+        f'title="Click to start/pause {secs // 60} min timer (persists across pages)">'
         f'<span class="saffron-timer-icon" aria-hidden="true">⏱</span> '
         f'<span class="saffron-timer-text">{_esc_html(lbl)}</span>'
         f"</button>"
@@ -874,11 +1044,34 @@ def latex_depart_recipe_equipment_node(self: Any, node: recipe_equipment_node) -
 
 def latex_visit_recipe_nutrition_node(self: Any, node: recipe_nutrition_node) -> None:
     title = _esc_latex(node.get("title") or "Nutrition")
-    per = _esc_latex(node.get("per") or "per serving")
+    per = str(node.get("per") or "per serving")
+    profile = node.get("nutrition_profile") or {}
+    dec_sep = str(node.get("effective_decimal_sep") or ".")
+    per_100g = list(profile.get("nutrients_per_100g") or [])
+    per_serving = list(profile.get("nutrients_per_serving") or [])
+
+    if per_100g:
+        weight_summary = _esc_latex(_nutrition_weight_summary(profile, dec_sep))
+        cells_100 = " \\textbar{} ".join(
+            f"\\textbf{{{_esc_latex(it['label'])}:}} {_esc_latex(it['formatted'])}"
+            for it in per_100g
+        )
+        cells_serv = ""
+        if per_serving:
+            s_pairs = " \\textbar{} ".join(
+                f"\\textbf{{{_esc_latex(it['label'])}:}} {_esc_latex(it['formatted'])}"
+                for it in per_serving
+            )
+            cells_serv = f"\\textbf{{{_esc_latex(per)}:}} {s_pairs}"
+        self.body.append(
+            f"\n\\saffronNutritionMixed{{{title}}}{{{weight_summary}}}{{{cells_serv}}}{{{cells_100}}}\n"
+        )
+        raise nodes.SkipNode
+
     cells = " \\textbar{} ".join(
         f"\\textbf{{{_esc_latex(k)}:}} {_esc_latex(v)}" for k, v in node.get("rows") or []
     )
-    self.body.append(f"\n\\saffronNutritionStrip{{{title} ({per})}}{{{cells}}}\n")
+    self.body.append(f"\n\\saffronNutritionStrip{{{title} ({_esc_latex(per)})}}{{{cells}}}\n")
     raise nodes.SkipNode
 
 
@@ -1008,6 +1201,20 @@ def _text_visit_equipment(self: Any, node: recipe_equipment_node) -> None:
 
 
 def _text_visit_nutrition(self: Any, node: recipe_nutrition_node) -> None:
+    profile = node.get("nutrition_profile") or {}
+    dec_sep = str(node.get("effective_decimal_sep") or ".")
+    per_100g = list(profile.get("nutrients_per_100g") or [])
+    if per_100g:
+        ws = _nutrition_weight_summary(profile, dec_sep)
+        ws_txt = f" [{ws}]" if ws else ""
+        r100 = ", ".join(f"{it['label']}: {it['formatted']}" for it in per_100g)
+        self.add_text(f"{node.get('title') or 'Nutrition'}{ws_txt}\n")
+        self.add_text(f"  Per 100 g (mixed): {r100}\n")
+        per_serving = list(profile.get("nutrients_per_serving") or [])
+        if per_serving:
+            rserv = ", ".join(f"{it['label']}: {it['formatted']}" for it in per_serving)
+            self.add_text(f"  {node.get('per') or 'per serving'}: {rserv}\n")
+        raise nodes.SkipNode
     rows = ", ".join(f"{k}: {v}" for k, v in node.get("rows") or [])
     self.add_text(f"{node.get('title') or 'Nutrition'} ({node.get('per') or 'per serving'}): {rows}\n")
     raise nodes.SkipNode
@@ -1177,12 +1384,34 @@ def _build_portable_recipe_children(card: recipe_card_node) -> list[nodes.Node]:
                 bl += li
             children.append(bl)
         elif isinstance(ch, recipe_nutrition_node):
-            children.append(
-                nodes.rubric(text=f"{ch.get('title') or 'Nutrition'} ({ch.get('per') or 'per serving'})")
-            )
-            nrows = [[str(k), str(v)] for k, v in ch.get("rows") or []]
-            if nrows:
-                children.append(_make_table(["Nutrient", "Amount"], nrows))
+            profile = ch.get("nutrition_profile") or {}
+            dec_sep = str(ch.get("effective_decimal_sep") or ".")
+            per_100g = list(profile.get("nutrients_per_100g") or [])
+            per_serving = list(profile.get("nutrients_per_serving") or [])
+            if per_100g:
+                ws = _nutrition_weight_summary(profile, dec_sep)
+                children.append(nodes.rubric(text=str(ch.get("title") or "Nutrition")))
+                if ws:
+                    children.append(nodes.paragraph(text=ws))
+                serv_map = {str(it["label"]).lower(): it["formatted"] for it in per_serving}
+                if per_serving:
+                    nrows = [
+                        [str(it["label"]), str(serv_map.get(str(it["label"]).lower(), "")), str(it["formatted"])]
+                        for it in per_100g
+                    ]
+                    children.append(
+                        _make_table(["Nutrient", str(ch.get("per") or "per serving"), "Per 100 g (mixed)"], nrows)
+                    )
+                else:
+                    nrows = [[str(it["label"]), str(it["formatted"])] for it in per_100g]
+                    children.append(_make_table(["Nutrient", "Per 100 g (mixed)"], nrows))
+            else:
+                children.append(
+                    nodes.rubric(text=f"{ch.get('title') or 'Nutrition'} ({ch.get('per') or 'per serving'})")
+                )
+                nrows = [[str(k), str(v)] for k, v in ch.get("rows") or []]
+                if nrows:
+                    children.append(_make_table(["Nutrient", "Amount"], nrows))
         elif isinstance(ch, recipe_note_node):
             _inline_to_standard(ch)
             admon = nodes.admonition()
@@ -1279,6 +1508,7 @@ _FALLBACK_LATEX_PREAMBLE = r"""
 \providecommand{\saffronStep}[2]{\noindent\textbf{#1.} #2\par\smallskip}
 \providecommand{\saffronEquipmentList}[2]{\par\smallskip\noindent\textbf{#1:} #2\par\smallskip}
 \providecommand{\saffronNutritionStrip}[2]{\par\smallskip\noindent\textbf{#1:} #2\par\smallskip}
+\providecommand{\saffronNutritionMixed}[4]{\par\smallskip\noindent\textbf{#1}\ifx&#2&\else\ \textit{(#2)}\fi\par\noindent\textbf{Per 100 g (mixed):} #4\ifx&#3&\else\par\noindent #3\fi\par\smallskip}
 \providecommand{\saffronTimer}[1]{\textbf{[#1]}}
 \makeatletter
 \@ifundefined{saffronRecipeCard}{%

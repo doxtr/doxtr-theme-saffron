@@ -769,3 +769,409 @@ def scale_recipe_ingredients(
         anchor_index=used_anchor,
         ingredients=scaled_items,
     )
+
+
+# ---------------------------------------------------------------------------
+# Mixed-Dish Nutrition Engine (per-100g & arbitrary eaten-gram portions)
+# ---------------------------------------------------------------------------
+def parse_nutrient_value(raw: str | int | float | None) -> tuple[float | None, str]:
+    """Parse a nutrient readout such as ``'495 kcal'``, ``'4,5 g'``, or ``'620 mg'``."""
+    if raw is None:
+        return None, ""
+    if isinstance(raw, (int, float)):
+        val = float(raw)
+        return (val if math.isfinite(val) else None), ""
+    text = str(raw).strip()
+    if not text:
+        return None, ""
+    m = re.match(r"^\s*(\d+(?:[.,]\d+)?)\s*(.*)$", text)
+    if not m:
+        return None, ""
+    num = float(m.group(1).replace(",", "."))
+    if not math.isfinite(num):
+        return None, ""
+    unit = m.group(2).strip()
+    return num, unit
+
+
+def parse_weight_grams(raw: str | int | float | None, *, allow_volume: bool = False) -> float | None:
+    """Parse a mass string (e.g. ``'500 g'``, ``'0,875 kg'``, ``'1 lb'``) into grams.
+
+    When *allow_volume* is True, volume units are approximated at water density (1 g/ml).
+    """
+    if raw is None:
+        return None
+    if isinstance(raw, (int, float)):
+        val = float(raw)
+        return val if math.isfinite(val) and val > 0 else None
+    text = str(raw).strip()
+    if not text:
+        return None
+    qty = parse_quantity(text)
+    if not qty.scalable or qty.value is None or qty.value <= 0:
+        return None
+    if qty.dimension == "mass":
+        try:
+            return convert_unit(qty.value, qty.unit, "g")
+        except ValueError:
+            return None
+    if allow_volume and qty.dimension == "volume":
+        try:
+            return convert_unit(qty.value, qty.unit, "ml")
+        except ValueError:
+            return None
+    return None
+
+
+def _format_nutrient_number(value: float, unit: str, *, decimal_sep: str = ".") -> str:
+    if not math.isfinite(value):
+        return ""
+    if unit.lower() in {"kcal", "cal", "kj"} and abs(value) >= 10:
+        out = str(int(round(value)))
+    elif abs(value) >= 100:
+        out = str(int(round(value)))
+    elif abs(value) >= 10:
+        rounded = round(value * 10.0) / 10.0
+        out = str(int(round(rounded))) if abs(rounded - round(rounded)) < 1e-9 else f"{rounded:.1f}".rstrip("0").rstrip(".")
+    else:
+        rounded = round(value * 100.0) / 100.0
+        if abs(rounded) >= 1.0:
+            rounded = round(value * 10.0) / 10.0
+        out = str(int(round(rounded))) if abs(rounded - round(rounded)) < 1e-9 else f"{rounded:.2f}".rstrip("0").rstrip(".")
+    if decimal_sep == ",":
+        out = out.replace(".", ",")
+    return out
+
+
+def format_nutrient(value: float | None, unit: str, *, decimal_sep: str = ".") -> str:
+    if value is None or not math.isfinite(value):
+        return ""
+    num = _format_nutrient_number(value, unit, decimal_sep=decimal_sep)
+    return f"{num} {unit}".strip() if unit else num
+
+
+def _normalize_basis_token(raw: str | None) -> str:
+    low = str(raw or "").strip().lower()
+    if any(tok in low for tok in ("100 g", "100g", "per 100", "pro 100")):
+        return "per_100g"
+    if any(tok in low for tok in ("total", "whole", "batch", "recipe", "entire", "gesamt")):
+        return "total"
+    return "per_serving"
+
+
+def _merge_nutrient_rows(
+    components: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], float]:
+    """Sum numeric nutrients across weighted components (basis 'total' or 'per_100g')."""
+    totals_by_key: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+    total_weight_g = 0.0
+
+    for comp in components:
+        w = float(comp.get("weight_g") or 0.0)
+        if w > 0:
+            total_weight_g += w
+        c_basis = _normalize_basis_token(comp.get("basis") or "total")
+        factor = (w / 100.0) if (c_basis == "per_100g" and w > 0) else 1.0
+        for label, raw_val in comp.get("rows") or []:
+            num, unit = parse_nutrient_value(raw_val)
+            if num is None:
+                continue
+            key = str(label).strip().lower()
+            if key not in totals_by_key:
+                totals_by_key[key] = {"label": str(label).strip(), "unit": unit, "value": 0.0}
+                order.append(key)
+            totals_by_key[key]["value"] += num * factor
+            if not totals_by_key[key]["unit"] and unit:
+                totals_by_key[key]["unit"] = unit
+
+    return [totals_by_key[k] for k in order], total_weight_g
+
+
+def _per_aligns_with_servings(per: str, yield_unit: str) -> bool:
+    per_low = str(per or "").strip().lower()
+    yu_low = str(yield_unit or "").strip().lower()
+    if any(tok in per_low for tok in ("serving", "portion", "batch")):
+        return True
+    if yu_low:
+        stem = yu_low.rstrip("s")
+        if stem and stem in per_low:
+            return True
+    return False
+
+
+def compute_mixed_nutrition(
+    rows: list[tuple[str, str]],
+    *,
+    components: list[dict[str, Any]] | None = None,
+    per: str = "per serving",
+    base_servings: float = 4.0,
+    yield_unit: str = "servings",
+    total_weight_g: float | None = None,
+    serving_weight_g: float | None = None,
+    estimated_weight_g: float | None = None,
+    decimal_sep: str = ".",
+) -> dict[str, Any]:
+    """Compute unified nutrition profile with ``per_100g``, ``total``, and ``per_serving``.
+
+    Supports:
+    - **Component mode** (e.g. ``Cooked Spaghetti 500 g`` + ``Bolognese Sauce 375 g``),
+      summing all components' nutrients and normalizing by their combined mixed weight.
+    - **Simple mode** (backwards-compatible single ``.. nutrition::`` table) combined with
+      explicit ``total_weight_g``, explicit ``serving_weight_g``, or ingredient-derived
+      ``estimated_weight_g``.
+    """
+    clean_components: list[dict[str, Any]] = []
+    if components:
+        for comp in components:
+            w = comp.get("weight_g")
+            if w is None:
+                w = parse_weight_grams(comp.get("weight_raw"))
+            w_val = float(w) if (w is not None and float(w) > 0) else 0.0
+            c_basis = _normalize_basis_token(comp.get("basis") or "total")
+            if c_basis == "per_serving":
+                c_basis = "total"
+            parsed_rows = []
+            for lbl, raw_v in comp.get("rows") or []:
+                num, unit = parse_nutrient_value(raw_v)
+                if num is not None:
+                    parsed_rows.append({"label": str(lbl).strip(), "value": num, "unit": unit, "raw": str(raw_v)})
+            clean_components.append(
+                {
+                    "name": str(comp.get("name") or "Component").strip(),
+                    "weight_g": w_val,
+                    "weight_raw": str(comp.get("weight_raw") or (f"{format_number(w_val, decimal_sep=decimal_sep)} g" if w_val else "")),
+                    "basis": c_basis,
+                    "rows": list(comp.get("rows") or []),
+                    "nutrients": parsed_rows,
+                }
+            )
+
+    if clean_components:
+        merged, sum_weight = _merge_nutrient_rows(clean_components)
+        eff_total_g = float(total_weight_g) if (total_weight_g and total_weight_g > 0) else sum_weight
+        weight_source = "explicit_total" if (total_weight_g and total_weight_g > 0) else "components"
+        nutrients_total = merged
+        nutrients_per_100g: list[dict[str, Any]] = []
+        nutrients_per_serving: list[dict[str, Any]] = []
+        eff_serv_g = float(serving_weight_g) if (serving_weight_g and serving_weight_g > 0) else None
+        if eff_serv_g is None and eff_total_g > 0 and base_servings > 0:
+            eff_serv_g = eff_total_g / base_servings
+
+        for item in nutrients_total:
+            val_tot = float(item["value"])
+            lbl = item["label"]
+            unit = item["unit"]
+            if eff_total_g > 0:
+                v100 = val_tot * (100.0 / eff_total_g)
+                nutrients_per_100g.append(
+                    {
+                        "label": lbl,
+                        "value": v100,
+                        "unit": unit,
+                        "formatted": format_nutrient(v100, unit, decimal_sep=decimal_sep),
+                    }
+                )
+            if base_servings > 0:
+                vs = val_tot / base_servings
+                nutrients_per_serving.append(
+                    {
+                        "label": lbl,
+                        "value": vs,
+                        "unit": unit,
+                        "formatted": format_nutrient(vs, unit, decimal_sep=decimal_sep),
+                    }
+                )
+
+        return {
+            "mode": "components",
+            "basis": "total",
+            "per": per,
+            "base_servings": float(base_servings),
+            "yield_unit": yield_unit,
+            "total_weight_g": round(eff_total_g, 2) if eff_total_g > 0 else None,
+            "serving_weight_g": round(eff_serv_g, 2) if (eff_serv_g and eff_serv_g > 0) else None,
+            "weight_source": weight_source if eff_total_g > 0 else "none",
+            "is_estimated": False,
+            "components": [
+                {
+                    "name": c["name"],
+                    "weight_g": round(c["weight_g"], 2),
+                    "weight_raw": c["weight_raw"],
+                    "basis": c["basis"],
+                    "nutrients": c["nutrients"],
+                }
+                for c in clean_components
+            ],
+            "nutrients_total": [
+                {
+                    "label": it["label"],
+                    "value": it["value"],
+                    "unit": it["unit"],
+                    "formatted": format_nutrient(it["value"], it["unit"], decimal_sep=decimal_sep),
+                }
+                for it in nutrients_total
+            ],
+            "nutrients_per_100g": nutrients_per_100g,
+            "nutrients_per_serving": nutrients_per_serving,
+        }
+
+    # Simple single-table mode
+    basis = _normalize_basis_token(per)
+    parsed_simple: list[dict[str, Any]] = []
+    for lbl, raw_v in rows or []:
+        num, unit = parse_nutrient_value(raw_v)
+        if num is not None:
+            parsed_simple.append({"label": str(lbl).strip(), "value": num, "unit": unit})
+
+    exp_total_g = float(total_weight_g) if (total_weight_g and total_weight_g > 0) else None
+    exp_serv_g = float(serving_weight_g) if (serving_weight_g and serving_weight_g > 0) else None
+    est_total_g = float(estimated_weight_g) if (estimated_weight_g and estimated_weight_g > 0) else None
+
+    eff_total_g: float | None = None
+    eff_serv_g: float | None = exp_serv_g
+    weight_source = "none"
+    is_estimated = False
+
+    nutrients_total = []
+    nutrients_per_100g = []
+    nutrients_per_serving = []
+
+    if basis == "per_100g":
+        eff_total_g = exp_total_g or est_total_g
+        if exp_total_g:
+            weight_source = "explicit_total"
+        elif est_total_g:
+            weight_source = "estimated_ingredients"
+            is_estimated = True
+        for it in parsed_simple:
+            v100 = it["value"]
+            nutrients_per_100g.append({**it, "formatted": format_nutrient(v100, it["unit"], decimal_sep=decimal_sep)})
+            if eff_total_g and eff_total_g > 0:
+                vt = v100 * (eff_total_g / 100.0)
+                nutrients_total.append({"label": it["label"], "value": vt, "unit": it["unit"], "formatted": format_nutrient(vt, it["unit"], decimal_sep=decimal_sep)})
+                if base_servings > 0:
+                    vs = vt / base_servings
+                    nutrients_per_serving.append({"label": it["label"], "value": vs, "unit": it["unit"], "formatted": format_nutrient(vs, it["unit"], decimal_sep=decimal_sep)})
+    elif basis == "total":
+        eff_total_g = exp_total_g or est_total_g
+        if exp_total_g:
+            weight_source = "explicit_total"
+        elif est_total_g:
+            weight_source = "estimated_ingredients"
+            is_estimated = True
+        if eff_serv_g is None and eff_total_g and base_servings > 0:
+            eff_serv_g = eff_total_g / base_servings
+        for it in parsed_simple:
+            vt = it["value"]
+            nutrients_total.append({**it, "formatted": format_nutrient(vt, it["unit"], decimal_sep=decimal_sep)})
+            if eff_total_g and eff_total_g > 0:
+                v100 = vt * (100.0 / eff_total_g)
+                nutrients_per_100g.append({"label": it["label"], "value": v100, "unit": it["unit"], "formatted": format_nutrient(v100, it["unit"], decimal_sep=decimal_sep)})
+            if base_servings > 0:
+                vs = vt / base_servings
+                nutrients_per_serving.append({"label": it["label"], "value": vs, "unit": it["unit"], "formatted": format_nutrient(vs, it["unit"], decimal_sep=decimal_sep)})
+    else:
+        # per serving / per portion / per slice / per bun
+        if exp_serv_g and exp_serv_g > 0:
+            if exp_total_g:
+                eff_total_g = exp_total_g
+                weight_source = "explicit_total"
+            elif base_servings > 0 and _per_aligns_with_servings(per, yield_unit):
+                eff_total_g = exp_serv_g * base_servings
+                weight_source = "serving_weight"
+            elif est_total_g:
+                eff_total_g = est_total_g
+                weight_source = "estimated_ingredients"
+                is_estimated = True
+            for it in parsed_simple:
+                vs = it["value"]
+                v100 = vs * (100.0 / exp_serv_g)
+                nutrients_per_serving.append({**it, "formatted": format_nutrient(vs, it["unit"], decimal_sep=decimal_sep)})
+                nutrients_per_100g.append({"label": it["label"], "value": v100, "unit": it["unit"], "formatted": format_nutrient(v100, it["unit"], decimal_sep=decimal_sep)})
+                if eff_total_g and eff_total_g > 0:
+                    vt = v100 * (eff_total_g / 100.0)
+                    nutrients_total.append({"label": it["label"], "value": vt, "unit": it["unit"], "formatted": format_nutrient(vt, it["unit"], decimal_sep=decimal_sep)})
+        else:
+            eff_total_g = exp_total_g or est_total_g
+            if exp_total_g:
+                weight_source = "explicit_total"
+            elif est_total_g:
+                weight_source = "estimated_ingredients"
+                is_estimated = True
+            if eff_total_g and base_servings > 0:
+                eff_serv_g = eff_total_g / base_servings
+            for it in parsed_simple:
+                vs = it["value"]
+                nutrients_per_serving.append({**it, "formatted": format_nutrient(vs, it["unit"], decimal_sep=decimal_sep)})
+                if eff_total_g and eff_total_g > 0 and base_servings > 0:
+                    vt = vs * base_servings
+                    v100 = vt * (100.0 / eff_total_g)
+                    nutrients_total.append({"label": it["label"], "value": vt, "unit": it["unit"], "formatted": format_nutrient(vt, it["unit"], decimal_sep=decimal_sep)})
+                    nutrients_per_100g.append({"label": it["label"], "value": v100, "unit": it["unit"], "formatted": format_nutrient(v100, it["unit"], decimal_sep=decimal_sep)})
+
+    return {
+        "mode": "simple",
+        "basis": basis,
+        "per": per,
+        "base_servings": float(base_servings),
+        "yield_unit": yield_unit,
+        "total_weight_g": round(eff_total_g, 2) if (eff_total_g and eff_total_g > 0) else None,
+        "serving_weight_g": round(eff_serv_g, 2) if (eff_serv_g and eff_serv_g > 0) else None,
+        "weight_source": weight_source,
+        "is_estimated": is_estimated,
+        "components": [],
+        "nutrients_total": nutrients_total,
+        "nutrients_per_100g": nutrients_per_100g,
+        "nutrients_per_serving": nutrients_per_serving,
+    }
+
+
+def compute_portion_nutrients(
+    profile: dict[str, Any],
+    eaten_grams: float,
+    *,
+    decimal_sep: str = ".",
+) -> dict[str, Any]:
+    """Calculate exact nutrient amounts for *eaten_grams* of a mixed dish."""
+    grams = max(0.0, float(eaten_grams))
+    total_w = profile.get("total_weight_g")
+    per_100g = list(profile.get("nutrients_per_100g") or [])
+    totals = list(profile.get("nutrients_total") or [])
+
+    batch_pct: float | None = None
+    nutrients_out: list[dict[str, Any]] = []
+    if total_w and float(total_w) > 0 and totals:
+        ratio = grams / float(total_w)
+        batch_pct = ratio * 100.0
+        for item in totals:
+            val = float(item["value"]) * ratio
+            nutrients_out.append(
+                {
+                    "label": item["label"],
+                    "value": val,
+                    "unit": item["unit"],
+                    "formatted": format_nutrient(val, item["unit"], decimal_sep=decimal_sep),
+                }
+            )
+    elif per_100g:
+        if total_w and float(total_w) > 0:
+            batch_pct = (grams / float(total_w)) * 100.0
+        ratio100 = grams / 100.0
+        for item in per_100g:
+            val = float(item["value"]) * ratio100
+            nutrients_out.append(
+                {
+                    "label": item["label"],
+                    "value": val,
+                    "unit": item["unit"],
+                    "formatted": format_nutrient(val, item["unit"], decimal_sep=decimal_sep),
+                }
+            )
+
+    return {
+        "eaten_grams": grams,
+        "total_weight_g": float(total_w) if total_w else None,
+        "batch_percent": round(batch_pct, 1) if batch_pct is not None else None,
+        "nutrients": nutrients_out,
+    }

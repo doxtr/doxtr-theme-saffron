@@ -25,6 +25,8 @@ from doxtr_theme_core import (
     validate_font_files,
 )
 from doxtr_theme_saffron.quantities import (
+    compute_mixed_nutrition,
+    compute_portion_nutrients,
     convert_unit,
     parse_duration_minutes,
     parse_duration_seconds,
@@ -381,3 +383,164 @@ def test_multi_format_renderers_all_builders(tmp_path: Path) -> None:
     sd_txt = (txt_out / "sourdough.txt").read_text(encoding="utf-8")
     assert "Country Sourdough Boule" in sd_txt
     assert "strong bread flour" in sd_txt
+
+
+def test_mixed_nutrition_engine_and_multi_format_per_100g(tmp_path: Path) -> None:
+    # Exact Spaghetti Bolognese example: 500 g spaghetti + 375 g sauce = 875 g -> 100 g & 135 g
+    comps = [
+        {
+            "name": "Cooked Spaghetti",
+            "weight_g": 500,
+            "basis": "total",
+            "rows": [
+                ("Calories", "790 kcal"),
+                ("Protein", "29 g"),
+                ("Carbs", "155 g"),
+                ("Fat", "4.5 g"),
+            ],
+        },
+        {
+            "name": "Bolognese Sauce",
+            "weight_g": 375,
+            "basis": "total",
+            "rows": [
+                ("Calories", "540 kcal"),
+                ("Protein", "36 g"),
+                ("Carbs", "21 g"),
+                ("Fat", "34 g"),
+            ],
+        },
+    ]
+    prof = compute_mixed_nutrition([], components=comps, per="per portion", base_servings=4.0)
+    assert prof["total_weight_g"] == 875.0
+    p100 = {it["label"]: it["formatted"] for it in prof["nutrients_per_100g"]}
+    assert p100["Calories"] == "152 kcal"
+    assert p100["Protein"] == "7.4 g"
+    assert p100["Carbs"] == "20.1 g"
+    assert p100["Fat"] == "4.4 g"
+
+    eaten = compute_portion_nutrients(prof, 135.0)
+    assert eaten["batch_percent"] == 15.4
+    p135 = {it["label"]: it["formatted"] for it in eaten["nutrients"]}
+    assert p135["Calories"] == "205 kcal"
+    assert p135["Protein"] == "10 g"
+    assert p135["Carbs"] == "27.2 g"
+    assert p135["Fat"] == "5.9 g"
+
+    # Simple serving-weight mode
+    simple = compute_mixed_nutrition(
+        [("Calories", "420 kcal"), ("Protein", "21 g")],
+        per="per portion",
+        base_servings=2.0,
+        serving_weight_g=300.0,
+    )
+    assert simple["total_weight_g"] == 600.0
+    s100 = {it["label"]: it["formatted"] for it in simple["nutrients_per_100g"]}
+    assert s100["Calories"] == "140 kcal"
+    assert s100["Protein"] == "7 g"
+
+    # End-to-end Sphinx multi-format verification
+    src = tmp_path / "mix_src"
+    src.mkdir()
+    (src / "conf.py").write_text(
+        'project = "Mix Test"\nauthor = "Chef"\nextensions = ["doxtr_theme_saffron"]\n',
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text(
+        """
+Mix Test
+========
+
+.. recipe:: Spaghetti Bolognese
+   :id: spag-bol
+   :servings: 4 portions
+
+   .. ingredients::
+      500 g | cooked spaghetti
+      375 g | bolognese sauce
+
+   .. steps::
+      Simmer sauce for :timer:`20 min` and toss with pasta.
+
+   .. nutrition::
+      :title: Mixed Dish Nutrition
+
+      [Cooked Spaghetti | 500 g]
+      Calories | 790 kcal
+      Protein | 29 g
+      Carbs | 155 g
+      Fat | 4.5 g
+
+      [Bolognese Sauce | 375 g]
+      Calories | 540 kcal
+      Protein | 36 g
+      Carbs | 21 g
+      Fat | 34 g
+""",
+        encoding="utf-8",
+    )
+
+    html_out = tmp_path / "html"
+    Sphinx(src, src, html_out, tmp_path / "dt_h", buildername="html").build(force_all=True)
+    idx_html = (html_out / "index.html").read_text(encoding="utf-8")
+    assert 'data-saffron-nutrition="true"' in idx_html
+    assert "data-saffron-nutr-eaten" in idx_html
+    assert "data-saffron-timer-key=\"spag-bol::0\"" in idx_html
+    assert "152 kcal" in idx_html
+
+    epub_out = tmp_path / "epub"
+    Sphinx(src, src, epub_out, tmp_path / "dt_e", buildername="epub").build(force_all=True)
+    ep = next(epub_out.glob("*.epub"))
+    with zipfile.ZipFile(ep) as zf:
+        txt = next(
+            zf.read(n).decode("utf-8")
+            for n in zf.namelist()
+            if n == "index.xhtml" or n.endswith("/index.xhtml")
+        )
+        assert "Per 100 g (mixed)" in txt
+        assert "152 kcal" in txt
+        assert "<input" not in txt
+        assert "doxtr-kitchen-timers.js" not in "\n".join(zf.namelist())
+        assert "doxtr-nutrition-mix.js" not in "\n".join(zf.namelist())
+        assert "doxtr-saffron-sw.js" not in "\n".join(zf.namelist())
+
+    tex_out = tmp_path / "latex"
+    Sphinx(src, src, tex_out, tmp_path / "dt_l", buildername="latex").build(force_all=True)
+    tex_txt = next(tex_out.glob("*.tex")).read_text(encoding="utf-8")
+    assert r"\saffronNutritionMixed" in tex_txt
+    assert "152 kcal" in tex_txt
+
+    txt_out = tmp_path / "text"
+    Sphinx(src, src, txt_out, tmp_path / "dt_t", buildername="text").build(force_all=True)
+    t_txt = (txt_out / "index.txt").read_text(encoding="utf-8")
+    assert "Per 100 g (mixed):" in t_txt
+    assert "152 kcal" in t_txt
+
+    hugo_out = tmp_path / "hugo"
+    Sphinx(
+        src,
+        src,
+        hugo_out,
+        tmp_path / "dt_hu",
+        buildername="hugo",
+        confoverrides={"extensions": ["doxtr_theme_saffron", "doxtr_hugo"]},
+    ).build(force_all=True)
+    hugo_txt = "\n".join(p.read_text(encoding="utf-8") for p in hugo_out.rglob("*.md"))
+    assert "Per 100 g (mixed)" in hugo_txt
+    assert "152 kcal" in hugo_txt
+
+    conf_out = tmp_path / "conf"
+    Sphinx(
+        src,
+        src,
+        conf_out,
+        tmp_path / "dt_c",
+        buildername="confluence",
+        confoverrides={
+            "extensions": ["doxtr_theme_saffron", "sphinxcontrib.confluencebuilder", "sphinxcontrib.mermaid"],
+            "confluence_publish": False,
+        },
+    ).build(force_all=True)
+    conf_txt = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in conf_out.rglob("*.conf"))
+    assert "Per 100 g (mixed)" in conf_txt
+    assert "152 kcal" in conf_txt

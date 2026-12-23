@@ -24,7 +24,7 @@ from doxtr_theme_core import (
 
 from .directives import collect_all_recipes, register_saffron_directives
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = PACKAGE_DIR / "assets"

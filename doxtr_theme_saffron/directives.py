@@ -14,6 +14,8 @@ from sphinx.util.docutils import SphinxRole
 from .quantities import (
     ParsedIngredient,
     canonical_unit,
+    compute_mixed_nutrition,
+    convert_unit,
     format_iso_duration,
     format_number,
     format_quantity,
@@ -23,6 +25,7 @@ from .quantities import (
     parse_quantity,
     parse_servings,
     parse_temperature,
+    parse_weight_grams,
 )
 
 logger = logging.getLogger(__name__)
@@ -322,6 +325,24 @@ class RecipeDirective(Directive):
         # Assign sequential unique ingredient indices across all groups inside the recipe
         all_ingredients = _collect_ingredients_from_node(card)
 
+        # Estimate combined raw ingredient weight (mass + 1 g/ml volume fallback)
+        est_weight_g = 0.0
+        for ing in all_ingredients:
+            qty = ing.get("quantity") or {}
+            if not ing.get("scalable") or qty.get("value") is None:
+                continue
+            q_val = float(qty["value"])
+            q_unit = str(qty.get("unit") or "")
+            q_dim = qty.get("dimension")
+            try:
+                if q_dim == "mass" and q_unit:
+                    est_weight_g += convert_unit(q_val, q_unit, "g")
+                elif q_dim == "volume" and q_unit:
+                    est_weight_g += convert_unit(q_val, q_unit, "ml")
+            except ValueError:
+                pass
+        est_weight_opt = est_weight_g if est_weight_g > 0 else None
+
         # Infer dominant decimal style from ingredient lines if config is "auto"
         inferred_dec = "."
         if decimal_sep == "auto":
@@ -340,6 +361,14 @@ class RecipeDirective(Directive):
             inferred_dec = decimal_sep
         card["effective_decimal_sep"] = inferred_dec
 
+        # Stamp stable recipe identity & index onto inline timer pills for cross-page persistence
+        timer_idx = 0
+        for tnode in card.findall(recipe_timer_node):
+            tnode["recipe_id"] = recipe_id
+            tnode["recipe_title"] = title
+            tnode["pill_index"] = timer_idx
+            timer_idx += 1
+
         # Extract plain step strings for JSON-LD / search / index
         step_texts: list[str] = []
         for snode in card.findall(recipe_step_node):
@@ -347,9 +376,30 @@ class RecipeDirective(Directive):
             if txt:
                 step_texts.append(txt)
 
-        # Extract nutrition map
+        # Compute mixed-dish nutrition profiles (per-100g & arbitrary portion support)
         nutrition_rows: list[tuple[str, str]] = []
+        primary_nutrition_profile: dict[str, Any] | None = None
         for nnode in card.findall(recipe_nutrition_node):
+            explicit_total_g = parse_weight_grams(nnode.get("total_weight_raw"))
+            explicit_serv_g = parse_weight_grams(nnode.get("serving_weight_raw"))
+            effective_per = str(nnode.get("basis") or nnode.get("per") or "per serving")
+            profile = compute_mixed_nutrition(
+                list(nnode.get("rows") or []),
+                components=list(nnode.get("components") or []) or None,
+                per=effective_per,
+                base_servings=base_servings,
+                yield_unit=yield_unit,
+                total_weight_g=explicit_total_g,
+                serving_weight_g=explicit_serv_g,
+                estimated_weight_g=est_weight_opt,
+                decimal_sep=inferred_dec,
+            )
+            nnode["nutrition_profile"] = profile
+            nnode["effective_decimal_sep"] = inferred_dec
+            nnode["recipe_id"] = recipe_id
+            nnode["recipe_title"] = title
+            if primary_nutrition_profile is None:
+                primary_nutrition_profile = profile
             nutrition_rows.extend(nnode.get("rows", []))
 
         # Register in environment index for .. recipe-index:: and recipes-index.json
@@ -397,6 +447,8 @@ class RecipeDirective(Directive):
             "steps_count": len(step_texts),
             "steps_plain": step_texts,
             "nutrition": [{"label": k, "value": v} for k, v in nutrition_rows],
+            "nutrition_profile": primary_nutrition_profile,
+            "estimated_weight_g": round(est_weight_opt, 2) if est_weight_opt else None,
             "iso_prep": format_iso_duration(prep_min),
             "iso_cook": format_iso_duration(cook_min),
             "iso_total": format_iso_duration(total_min),
@@ -495,22 +547,77 @@ class EquipmentDirective(Directive):
 
 
 class NutritionDirective(Directive):
-    """Nutrition facts table (``.. nutrition::``)."""
+    """Nutrition facts table (``.. nutrition::``) with optional mixed-dish components.
+
+    Supports both simple rows (``Calories | 495 kcal``) with optional ``:serving-weight:`` /
+    ``:total-weight:`` AND weighted multi-component blocks::
+
+       .. nutrition::
+          [Cooked Spaghetti | 500 g]
+          Calories | 790 kcal
+          Protein | 29 g
+
+          [Bolognese Sauce | 375 g]
+          Calories | 540 kcal
+          Protein | 36 g
+    """
 
     has_content = True
     option_spec = {
         "title": directives.unchanged,
         "per": directives.unchanged,
+        "total-weight": directives.unchanged,
+        "yield-weight": directives.unchanged,
+        "serving-weight": directives.unchanged,
+        "basis": directives.unchanged,
         "class": directives.class_option,
     }
 
     def run(self) -> list[nodes.Node]:
         self.assert_has_content()
+        components: list[dict[str, Any]] = []
+        flat_rows: list[tuple[str, str]] = []
+        current_comp: dict[str, Any] | None = None
+
+        for raw in self.content:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            hdr = re.match(r"^\[\s*(.+?)\s*\]$", line)
+            if hdr:
+                parts = [p.strip() for p in hdr.group(1).split("|")]
+                c_name = parts[0]
+                c_weight_raw = parts[1] if len(parts) >= 2 else ""
+                c_basis = parts[2] if len(parts) >= 3 else "total"
+                current_comp = {
+                    "name": c_name,
+                    "weight_raw": c_weight_raw,
+                    "weight_g": parse_weight_grams(c_weight_raw),
+                    "basis": c_basis,
+                    "rows": [],
+                }
+                components.append(current_comp)
+                continue
+            row_items = _parse_kv_rows([line])
+            if not row_items:
+                continue
+            flat_rows.extend(row_items)
+            if current_comp is not None:
+                current_comp["rows"].extend(row_items)
+
+        total_weight_raw = (self.options.get("total-weight") or self.options.get("yield-weight") or "").strip()
+        serving_weight_raw = (self.options.get("serving-weight") or "").strip()
+        basis = (self.options.get("basis") or "").strip()
+
         node = recipe_nutrition_node()
         node["classes"] = ["saffron-nutrition-block", *self.options.get("class", [])]
         node["title"] = self.options.get("title") or "Nutrition"
-        node["per"] = self.options.get("per") or "per serving"
-        node["rows"] = _parse_kv_rows(list(self.content))
+        node["per"] = self.options.get("per") or ("mixed batch" if components else "per serving")
+        node["rows"] = flat_rows
+        node["components"] = components
+        node["total_weight_raw"] = total_weight_raw
+        node["serving_weight_raw"] = serving_weight_raw
+        node["basis"] = basis
         return [node]
 
 
