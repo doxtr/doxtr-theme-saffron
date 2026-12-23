@@ -23,8 +23,16 @@ from doxtr_theme_core import (
 )
 
 from .directives import collect_all_recipes, register_saffron_directives
+from .schema_recipe import (
+    SCHEMA_ORG_RECIPE_URL,
+    detect_recipe_format,
+    load_schema_recipe,
+    saffron_to_schema_jsonld,
+    schema_to_saffron_model,
+    serialize_schema_rdf,
+)
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = PACKAGE_DIR / "assets"
@@ -601,6 +609,9 @@ def setup(app: Any) -> dict[str, Any]:
     add_config_value_if_missing(app, "doxtr_theme_saffron_decimal_separator", "auto", "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_smart_units", True, "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_jsonld", True, "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_default_format", "auto", "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_schema_url", SCHEMA_ORG_RECIPE_URL, "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_export_jsonld", True, "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_show_logo", True, "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_cookbook_meta", {}, "env")
 
@@ -633,6 +644,12 @@ __all__ = [
     "SAFFRON_SWIFT_OPTIONS",
     "SAFFRON_AI_GUIDANCE",
     "SAFFRON_THEME_SPEC",
+    "SCHEMA_ORG_RECIPE_URL",
+    "detect_recipe_format",
+    "load_schema_recipe",
+    "schema_to_saffron_model",
+    "saffron_to_schema_jsonld",
+    "serialize_schema_rdf",
     "collect_all_recipes",
     "setup",
 ]

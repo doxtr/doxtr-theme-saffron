@@ -506,22 +506,82 @@ def parse_servings(raw: str | int | float | None) -> tuple[float, str]:
     return val, unit
 
 
+_ISO_DURATION_RE = re.compile(
+    r"^P(?:(?P<years>\d+(?:[.,]\d+)?)Y)?(?:(?P<months>\d+(?:[.,]\d+)?)M)?(?:(?P<weeks>\d+(?:[.,]\d+)?)W)?(?:(?P<days>\d+(?:[.,]\d+)?)D)?"
+    r"(?:T(?:(?P<hours>\d+(?:[.,]\d+)?)H)?(?:(?P<minutes>\d+(?:[.,]\d+)?)M)?(?:(?P<seconds>\d+(?:[.,]\d+)?)S)?)?$",
+    re.IGNORECASE,
+)
+
+
+def parse_iso_duration_minutes(raw: str | None) -> int | None:
+    """Parse an ISO 8601 duration (e.g. ``PT15M``, ``PT1H15M``, ``P21D``, ``P21DT15M``) into minutes."""
+    if not raw:
+        return None
+    text = str(raw).strip()
+    if not text or not text[0] in ("P", "p") or text.upper() in ("P", "PT"):
+        return None
+    m = _ISO_DURATION_RE.match(text)
+    if not m:
+        return None
+    years = float((m.group("years") or "0").replace(",", "."))
+    months = float((m.group("months") or "0").replace(",", "."))
+    weeks = float((m.group("weeks") or "0").replace(",", "."))
+    days = float((m.group("days") or "0").replace(",", "."))
+    hours = float((m.group("hours") or "0").replace(",", "."))
+    mins = float((m.group("minutes") or "0").replace(",", "."))
+    secs = float((m.group("seconds") or "0").replace(",", "."))
+    total = (
+        years * 365 * 1440
+        + months * 30 * 1440
+        + weeks * 7 * 1440
+        + days * 1440
+        + hours * 60
+        + mins
+        + secs / 60.0
+    )
+    if total <= 0:
+        return 0
+    return max(1, int(round(total)))
+
+
+def format_human_duration(minutes: int | None) -> str:
+    """Format minutes as a compact human label (e.g. ``15 min``, ``1 h 15 min``, ``21 d 15 min``)."""
+    if minutes is None or minutes < 0:
+        return ""
+    total = int(minutes)
+    days, rem_d = divmod(total, 24 * 60)
+    hrs, rem = divmod(rem_d, 60)
+    segs: list[str] = []
+    if days:
+        segs.append(f"{days} d")
+    if hrs:
+        segs.append(f"{hrs} h")
+    if rem or not segs:
+        segs.append(f"{rem} min")
+    return " ".join(segs)
+
+
 def parse_duration_minutes(raw: str | int | float | None) -> int | None:
-    """Parse human durations like ``1 h 30 min``, ``25 min``, ``12h``, ``45m`` into minutes."""
+    """Parse ISO 8601 (``PT1H30M``, ``P21D``) or human durations (``1 h 30 min``, ``25 min``) into minutes."""
     if raw is None:
         return None
     if isinstance(raw, (int, float)):
         return max(0, int(round(raw)))
-    text = str(raw).strip().lower()
+    text = str(raw).strip()
     if not text:
         return None
-    if re.fullmatch(r"\d+", text):
-        return int(text)
+    if text[0] in ("P", "p"):
+        iso_val = parse_iso_duration_minutes(text)
+        if iso_val is not None:
+            return iso_val
+    low = text.lower()
+    if re.fullmatch(r"\d+", low):
+        return int(low)
     total = 0.0
     matched = False
     for m in re.finditer(
         r"(\d+(?:[.,]\d+)?)\s*(d|days?|tage?|h|hr|hrs|hours?|std\.?|stunden?|m|min|mins|minutes?|minuten?|s|sec|secs|seconds?|sek\.?|sekunden?)",
-        text,
+        low,
     ):
         num = float(m.group(1).replace(",", "."))
         unit = m.group(2)
@@ -569,15 +629,21 @@ def parse_duration_seconds(raw: str | None) -> int | None:
 
 
 def format_iso_duration(minutes: int | None) -> str | None:
-    """Format minutes as ISO 8601 duration (e.g. ``PT1H30M``) for schema.org JSON-LD."""
+    """Format minutes as ISO 8601 duration (e.g. ``PT1H30M``, ``P21D``, ``P21DT15M``) for schema.org."""
     if minutes is None or minutes < 0:
         return None
-    hours, mins = divmod(int(minutes), 60)
-    parts = ["PT"]
-    if hours:
-        parts.append(f"{hours}H")
-    if mins or not hours:
-        parts.append(f"{mins}M")
+    total = int(minutes)
+    days, rem_d = divmod(total, 24 * 60)
+    hours, mins = divmod(rem_d, 60)
+    parts = ["P"]
+    if days:
+        parts.append(f"{days}D")
+    if hours or mins or not days:
+        parts.append("T")
+        if hours:
+            parts.append(f"{hours}H")
+        if mins or (not hours and not days):
+            parts.append(f"{mins}M")
     return "".join(parts)
 
 

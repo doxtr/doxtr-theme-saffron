@@ -69,9 +69,9 @@ jobs:
             "${{ steps.reactor.outputs.image }}" \
             bash -euo pipefail -c '
               trap "chown -R \"${HOST_UID}:${HOST_GID}\" /workspaces/docs/doxamples/build 2>/dev/null || true" EXIT
-              pip install --upgrade "doxtr-theme-core>=0.9.0" "doxtr-html-layout-core>=0.5.0" "doxtr-pdf-layout-core>=0.2.0" "doxtr-epub-layout-core>=0.2.0"
+              pip install --upgrade "doxtr-theme-core>=0.9.0" "doxtr-html-layout-core>=0.5.0" "doxtr-pdf-layout-core>=0.2.0" "doxtr-epub-layout-core>=0.2.0" "rdflib>=7.0" "beautifulsoup4>=4.12"
               for pkg in doxtr-html-layout-saffron doxtr-epub-layout-saffron doxtr-pdf-layout-saffron; do
-                pip install --upgrade "${pkg}>=0.2.0" || pip install --no-deps "git+https://github.com/doxtr/${pkg}.git"
+                pip install --upgrade "${pkg}>=0.3.0" || pip install --no-deps "git+https://github.com/doxtr/${pkg}.git"
               done
               pip install --no-deps --force-reinstall /workspaces/docs/theme-src
               export DOXTR_THEME_EXT="doxtr_theme_saffron"

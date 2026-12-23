@@ -28,15 +28,26 @@ from doxtr_theme_saffron.quantities import (
     compute_mixed_nutrition,
     compute_portion_nutrients,
     convert_unit,
+    format_human_duration,
+    format_iso_duration,
     parse_duration_minutes,
     parse_duration_seconds,
     parse_ingredient_line,
     parse_ingredients_lines,
+    parse_iso_duration_minutes,
     parse_number,
     parse_quantity,
     parse_servings,
     parse_temperature,
     scale_recipe_ingredients,
+)
+from doxtr_theme_saffron.schema_recipe import (
+    SCHEMA_ORG_RECIPE_URL,
+    detect_recipe_format,
+    load_schema_recipe,
+    saffron_to_schema_jsonld,
+    schema_to_saffron_model,
+    serialize_schema_rdf,
 )
 
 _FORBIDDEN_LAYOUT_GEOMETRY_KEYS = frozenset(
@@ -544,3 +555,401 @@ Mix Test
     conf_txt = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in conf_out.rglob("*.conf"))
     assert "Per 100 g (mixed)" in conf_txt
     assert "152 kcal" in conf_txt
+
+
+def test_schema_org_all_formats_and_roundtrip() -> None:
+    # ISO 8601 duration parsing & formatting (including days)
+    assert parse_iso_duration_minutes("PT15M") == 15
+    assert parse_iso_duration_minutes("PT1H15M") == 75
+    assert parse_iso_duration_minutes("P21D") == 30240
+    assert parse_iso_duration_minutes("P21DT15M") == 30255
+    assert parse_iso_duration_minutes("PT45S") == 1
+    assert parse_duration_minutes("P2DT2H30M") == 3030
+    assert format_human_duration(30255) == "21 d 15 min"
+    assert format_iso_duration(30240) == "P21D"
+    assert format_iso_duration(30255) == "P21DT15M"
+    assert format_iso_duration(75) == "PT1H15M"
+
+    base_ld = {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "identifier": "lemon-pasta",
+        "name": "Lemon Butter Pasta",
+        "description": "Silky 20-minute pasta with Meyer lemon and Parmigiano.",
+        "author": {"@type": "Person", "name": "Test Chef"},
+        "datePublished": "2026-12-23",
+        "recipeYield": "2 portions",
+        "prepTime": "PT5M",
+        "cookTime": "PT15M",
+        "totalTime": "PT20M",
+        "recipeCategory": "Mains",
+        "recipeCuisine": "Italian",
+        "suitableForDiet": ["https://schema.org/VegetarianDiet"],
+        "keywords": "pasta, lemon, quick",
+        "recipeIngredient": [
+            "200 g tagliolini",
+            "60 g unsalted butter",
+            "1 lemon, zested and juiced",
+        ],
+        "recipeInstructions": [
+            {"@type": "HowToStep", "text": "Boil 200 g pasta for 4 min until al dente."},
+            {"@type": "HowToStep", "text": "Emulsify with 60 g butter and lemon zest."},
+            {"@type": "HowToTip", "name": "Chef's Tip", "text": "Save a splash of pasta water."},
+        ],
+        "tool": [{"@type": "HowToTool", "name": "Wide skillet"}],
+        "nutrition": {
+            "@type": "NutritionInformation",
+            "servingSize": "per portion (220 g)",
+            "calories": "510 calories",
+            "proteinContent": "15 g",
+            "carbohydrateContent": "68 g",
+            "fatContent": "20 g",
+        },
+        "aggregateRating": {"@type": "AggregateRating", "ratingValue": 4.8, "ratingCount": 1},
+    }
+
+    # 1) JSON-LD (direct dict, @graph, HTML script tag)
+    for raw_ld in (
+        json.dumps(base_ld),
+        json.dumps({"@context": "https://schema.org", "@graph": [{"@type": "WebPage"}, base_ld]}),
+        f'<html><head><script type="application/ld+json">{json.dumps(base_ld)}</script></head></html>',
+    ):
+        parsed, fmt = load_schema_recipe(raw_ld)
+        assert fmt == "json-ld"
+        model = schema_to_saffron_model(parsed)
+        assert model["title"] == "Lemon Butter Pasta"
+        assert model["prep_min"] == 5 and model["cook_min"] == 15 and model["total_min"] == 20
+        assert model["diets"] == ["vegetarian"]
+        assert len(model["ingredients"]) == 3
+        assert len(model["steps"]) == 2
+        assert len(model["notes"]) == 1
+        assert model["equipment"] == ["Wide skillet"]
+        assert model["nutrition"]["serving_weight_raw"] == "220 g"
+
+    # 2) Microdata
+    micro = """
+    <div itemscope itemtype="https://schema.org/Recipe">
+      <h1 itemprop="name">Lemon Butter Pasta</h1>
+      <p itemprop="description">Silky 20-minute pasta.</p>
+      <span itemprop="author" itemscope itemtype="https://schema.org/Person"><span itemprop="name">Test Chef</span></span>
+      <time itemprop="prepTime" datetime="PT5M">5 min</time>
+      <time itemprop="cookTime" datetime="PT15M">15 min</time>
+      <span itemprop="recipeYield">2 portions</span>
+      <span itemprop="recipeCategory">Mains</span>
+      <link itemprop="suitableForDiet" href="https://schema.org/VegetarianDiet" />
+      <ul>
+        <li itemprop="recipeIngredient">200 g tagliolini</li>
+        <li itemprop="recipeIngredient">60 g unsalted butter</li>
+      </ul>
+      <div itemprop="recipeInstructions" itemscope itemtype="https://schema.org/HowToStep">
+        <p itemprop="text">Boil pasta for 4 min.</p>
+      </div>
+      <div itemprop="tool" itemscope itemtype="https://schema.org/HowToTool"><span itemprop="name">Wide skillet</span></div>
+      <div itemprop="nutrition" itemscope itemtype="https://schema.org/NutritionInformation">
+        <span itemprop="servingSize">per portion (220 g)</span>
+        <span itemprop="calories">510 calories</span>
+        <span itemprop="proteinContent">15 g</span>
+      </div>
+    </div>
+    """
+    m_data, m_fmt = load_schema_recipe(micro)
+    assert m_fmt == "microdata"
+    m_model = schema_to_saffron_model(m_data)
+    assert m_model["title"] == "Lemon Butter Pasta"
+    assert m_model["cook_min"] == 15
+    assert len(m_model["ingredients"]) == 2
+    assert m_model["steps"] == ["Boil pasta for 4 min."]
+    assert m_model["equipment"] == ["Wide skillet"]
+    assert m_model["diets"] == ["vegetarian"]
+    assert m_model["nutrition"]["rows"][0] == ("Calories", "510 kcal")
+
+    # 3) RDFa
+    rdfa = """
+    <div vocab="https://schema.org/" typeof="Recipe">
+      <h1 property="name">Lemon Butter Pasta</h1>
+      <p property="description">Silky 20-minute pasta.</p>
+      <span property="author" typeof="Person"><span property="name">Test Chef</span></span>
+      <time property="prepTime" datetime="PT5M">5 min</time>
+      <time property="cookTime" datetime="PT15M">15 min</time>
+      <span property="recipeYield">2 portions</span>
+      <a property="suitableForDiet" href="https://schema.org/VeganDiet">Vegan</a>
+      <ul>
+        <li property="recipeIngredient">200 g tagliolini</li>
+        <li property="recipeIngredient">60 g olive oil</li>
+      </ul>
+      <div property="recipeInstructions" typeof="HowToStep">
+        <p property="text">Boil pasta for 4 min.</p>
+      </div>
+      <div property="nutrition" typeof="NutritionInformation">
+        <span property="calories">490 calories</span>
+      </div>
+    </div>
+    """
+    r_data, r_fmt = load_schema_recipe(rdfa)
+    assert r_fmt == "rdfa"
+    r_model = schema_to_saffron_model(r_data)
+    assert r_model["title"] == "Lemon Butter Pasta"
+    assert r_model["diets"] == ["vegan"]
+    assert len(r_model["ingredients"]) == 2
+    assert r_model["steps"] == ["Boil pasta for 4 min."]
+    assert r_model["nutrition"]["rows"] == [("Calories", "490 kcal")]
+
+    # 4) W3C RDF round-trip (Turtle, RDF/XML, N-Triples) via rdflib — offline!
+    for rdf_fmt in ("turtle", "rdfxml", "nt"):
+        serialized = serialize_schema_rdf(base_ld, rdf_format=rdf_fmt)
+        assert "Lemon Butter Pasta" in serialized
+        assert detect_recipe_format(serialized) == rdf_fmt
+        parsed_rdf, got_fmt = load_schema_recipe(serialized, fmt=rdf_fmt)
+        assert got_fmt == rdf_fmt
+        rdf_model = schema_to_saffron_model(parsed_rdf)
+        assert rdf_model["title"] == "Lemon Butter Pasta"
+        assert rdf_model["prep_min"] == 5 and rdf_model["cook_min"] == 15
+        assert len(rdf_model["ingredients"]) == 3
+        assert len(rdf_model["steps"]) == 2
+        assert rdf_model["equipment"] == ["Wide skillet"]
+        assert "vegetarian" in rdf_model["diets"]
+        assert any(k == "Calories" and "510" in v for k, v in rdf_model["nutrition"]["rows"])
+
+    # 5) Without Markup (Plain HTML & Plain Text)
+    plain_html = """
+    <div>
+      <h1>Lemon Butter Pasta</h1>
+      <p>Silky quick weeknight dish.</p>
+      <p>By Test Chef | Prep: 5 min | Cook: 15 min | Yield: 2 portions</p>
+      <h2>Ingredients</h2>
+      <ul><li>200 g tagliolini</li><li>60 g butter</li></ul>
+      <h2>Instructions</h2>
+      <ol><li>Boil pasta for 4 min.</li><li>Toss with butter.</li></ol>
+    </div>
+    """
+    ph_data, ph_fmt = load_schema_recipe(plain_html)
+    assert ph_fmt == "none"
+    ph_model = schema_to_saffron_model(ph_data)
+    assert ph_model["title"] == "Lemon Butter Pasta"
+    assert ph_model["prep_min"] == 5 and ph_model["cook_min"] == 15
+    assert len(ph_model["ingredients"]) == 2
+    assert len(ph_model["steps"]) == 2
+
+    plain_txt = """
+    Title: Lemon Butter Pasta
+    Author: Test Chef
+    Yield: 2 portions
+    Prep: 5 min
+    Cook: 15 min
+    Ingredients:
+    - 200 g tagliolini
+    - 60 g butter
+    Instructions:
+    1. Boil pasta for 4 min.
+    2. Toss with butter.
+    """
+    pt_data, pt_fmt = load_schema_recipe(plain_txt, fmt="none")
+    assert pt_fmt == "none"
+    pt_model = schema_to_saffron_model(pt_data)
+    assert pt_model["title"] == "Lemon Butter Pasta"
+    assert len(pt_model["ingredients"]) == 2
+    assert len(pt_model["steps"]) == 2
+
+    # Roundtrip saffron_to_schema_jsonld
+    rt = saffron_to_schema_jsonld(
+        {
+            "id": "lemon-pasta",
+            "title": "Lemon Butter Pasta",
+            "summary": "Silky dish",
+            "author": "Test Chef",
+            "servings_raw": "2 portions",
+            "prep_min": 5,
+            "cook_min": 15,
+            "diets": ["vegetarian"],
+            "tags": ["pasta"],
+            "ingredients": [{"amount_raw": "200 g", "name": "tagliolini", "note": "", "group": "Base"}],
+            "steps_plain": ["Boil for 4 min."],
+            "equipment": ["Skillet"],
+            "notes": [{"note_type": "tip", "title": "Tip", "text": "Reserve pasta water."}],
+            "nutrition": [{"label": "Calories", "value": "510 kcal"}],
+            "nutrition_profile": {"per": "per portion", "serving_weight_g": 220},
+        }
+    )
+    assert rt["@context"] == "https://schema.org"
+    assert rt["@type"] == "Recipe"
+    assert rt["suitableForDiet"] == ["https://schema.org/VegetarianDiet"]
+    assert rt["nutrition"]["servingSize"] == "per portion (220 g)"
+
+
+def test_schema_org_sphinx_export_and_download_links(tmp_path: Path) -> None:
+    src = tmp_path / "schema_src"
+    src.mkdir()
+    Image.new("RGB", (400, 300), (195, 110, 58)).save(src / "pasta.png")
+    pasta_ld = {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "identifier": "ext-pasta",
+        "name": "External JSON-LD Pasta",
+        "description": "Loaded from external .jsonld file.",
+        "recipeYield": "2 portions",
+        "prepTime": "PT5M",
+        "cookTime": "PT10M",
+        "totalTime": "PT15M",
+        "image": "pasta.png",
+        "suitableForDiet": ["https://schema.org/VegetarianDiet"],
+        "recipeIngredient": ["200 g pasta", "50 g butter"],
+        "recipeInstructions": [
+            {"@type": "HowToStep", "text": "Boil 200 g pasta for 9 min at 100 °C in a 24 cm pot."}
+        ],
+        "nutrition": {
+            "@type": "NutritionInformation",
+            "servingSize": "per portion (250 g)",
+            "calories": "480 calories",
+            "proteinContent": "14 g",
+        },
+    }
+    (src / "ext-pasta.jsonld").write_text(json.dumps(pasta_ld, indent=2), encoding="utf-8")
+    ttl_inline = serialize_schema_rdf(
+        {
+            "@context": "https://schema.org",
+            "@type": "Recipe",
+            "identifier": "ttl-toast",
+            "name": "Turtle Toast",
+            "recipeYield": "1 slice",
+            "recipeIngredient": ["1 slice sourdough", "15 g butter"],
+            "recipeInstructions": [{"@type": "HowToStep", "text": "Toast bread for 3 min."}],
+        },
+        rdf_format="turtle",
+    )
+    (src / "conf.py").write_text(
+        'project = "Schema Test"\nauthor = "Chef"\nextensions = ["doxtr_theme_saffron"]\n'
+        'doxtr_theme_saffron_default_format = "json-ld"\n'
+        'doxtr_theme_saffron_export_jsonld = True\n',
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text(
+        "Schema Test\n===========\n\n.. toctree::\n\n   ext\n   ttl\n   micro\n   rdfa\n   plain\n",
+        encoding="utf-8",
+    )
+    (src / "ext.rst").write_text("External\n========\n\n.. recipe::\n   :file: ext-pasta.jsonld\n", encoding="utf-8")
+    (src / "ttl.rst").write_text(
+        "Turtle\n======\n\n.. recipe::\n   :format: turtle\n\n"
+        + "\n".join(f"   {ln}" for ln in ttl_inline.splitlines())
+        + "\n",
+        encoding="utf-8",
+    )
+    (src / "micro.rst").write_text(
+        """Microdata
+=========
+
+.. recipe::
+   :format: microdata
+
+   <div itemscope itemtype="https://schema.org/Recipe">
+     <h1 itemprop="name">Microdata Soup</h1>
+     <span itemprop="recipeYield">2 bowls</span>
+     <ul><li itemprop="recipeIngredient">300 g carrots</li></ul>
+     <div itemprop="recipeInstructions" itemscope itemtype="https://schema.org/HowToStep">
+       <p itemprop="text">Simmer for 20 min.</p>
+     </div>
+   </div>
+""",
+        encoding="utf-8",
+    )
+    (src / "rdfa.rst").write_text(
+        """RDFa
+====
+
+.. recipe::
+   :format: rdfa
+
+   <div vocab="https://schema.org/" typeof="Recipe">
+     <h1 property="name">RDFa Salad</h1>
+     <span property="recipeYield">2 plates</span>
+     <ul><li property="recipeIngredient">150 g greens</li></ul>
+     <div property="recipeInstructions" typeof="HowToStep">
+       <p property="text">Toss and serve.</p>
+     </div>
+   </div>
+""",
+        encoding="utf-8",
+    )
+    (src / "plain.rst").write_text(
+        """Plain
+=====
+
+.. recipe::
+   :format: none
+
+   Plain Omelette
+   Yield: 1 portion
+   Ingredients:
+   - 2 eggs
+   Instructions:
+   1. Cook eggs for 3 min.
+""",
+        encoding="utf-8",
+    )
+
+    # HTML5 build + JSON-LD exports
+    html_out = tmp_path / "html"
+    Sphinx(src, src, html_out, tmp_path / "dt_h", buildername="html").build(force_all=True)
+    ext_html = (html_out / "ext.html").read_text(encoding="utf-8")
+    assert "data-saffron-download-jsonld" in ext_html
+    assert SCHEMA_ORG_RECIPE_URL in ext_html
+    assert "data-saffron-inline-qty" in ext_html
+    assert 'data-saffron-timer-seconds="540"' in ext_html
+    # Temperature and pan dimension must NOT become scalable quantities
+    assert 'data-base-unit="cm"' not in ext_html
+    assert 'data-base-unit="C"' not in ext_html
+
+    for rid in ("ext-pasta", "ttl-toast", "microdata-soup", "rdfa-salad", "plain-omelette"):
+        exp = html_out / "_static" / "recipes" / f"{rid}.jsonld"
+        assert exp.is_file(), f"Missing exported JSON-LD: {exp}"
+        doc = json.loads(exp.read_text(encoding="utf-8"))
+        assert doc["@type"] == "Recipe"
+
+    # EPUB3: static schema link, NO JS, NO JSON-LD export or download attrs
+    epub_out = tmp_path / "epub"
+    Sphinx(src, src, epub_out, tmp_path / "dt_e", buildername="epub").build(force_all=True)
+    ep = next(epub_out.glob("*.epub"))
+    with zipfile.ZipFile(ep) as zf:
+        names = zf.namelist()
+        assert not any("_static/recipes/" in n for n in names)
+        ext_xhtml = next(zf.read(n).decode("utf-8") for n in names if n.endswith("ext.xhtml"))
+        assert SCHEMA_ORG_RECIPE_URL in ext_xhtml
+        assert "download=" not in ext_xhtml
+        assert "<script" not in ext_xhtml
+
+    # LaTeX: \saffronSchemaRef emitted
+    tex_out = tmp_path / "latex"
+    Sphinx(src, src, tex_out, tmp_path / "dt_l", buildername="latex").build(force_all=True)
+    tex_txt = next(tex_out.glob("*.tex")).read_text(encoding="utf-8")
+    assert r"\saffronSchemaRef{https://schema.org/Recipe}" in tex_txt
+
+    # Plain text, Hugo, Confluence
+    txt_out = tmp_path / "text"
+    Sphinx(src, src, txt_out, tmp_path / "dt_t", buildername="text").build(force_all=True)
+    assert SCHEMA_ORG_RECIPE_URL in (txt_out / "ext.txt").read_text(encoding="utf-8")
+
+    hugo_out = tmp_path / "hugo"
+    Sphinx(
+        src,
+        src,
+        hugo_out,
+        tmp_path / "dt_hu",
+        buildername="hugo",
+        confoverrides={"extensions": ["doxtr_theme_saffron", "doxtr_hugo"]},
+    ).build(force_all=True)
+    assert SCHEMA_ORG_RECIPE_URL in "\n".join(p.read_text(encoding="utf-8") for p in hugo_out.rglob("*.md"))
+
+    conf_out = tmp_path / "conf"
+    Sphinx(
+        src,
+        src,
+        conf_out,
+        tmp_path / "dt_c",
+        buildername="confluence",
+        confoverrides={
+            "extensions": ["doxtr_theme_saffron", "sphinxcontrib.confluencebuilder", "sphinxcontrib.mermaid"],
+            "confluence_publish": False,
+        },
+    ).build(force_all=True)
+    assert SCHEMA_ORG_RECIPE_URL in "\n".join(
+        p.read_text(encoding="utf-8", errors="ignore") for p in conf_out.rglob("*.conf")
+    )

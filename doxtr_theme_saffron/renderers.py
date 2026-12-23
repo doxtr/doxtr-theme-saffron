@@ -281,11 +281,23 @@ def html_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
         f'    <button type="button" class="saffron-unit-btn{" is-active" if unit_system == "metric" else ""}" data-saffron-unit-mode="metric">Metric</button>\n'
         f'    <button type="button" class="saffron-unit-btn{" is-active" if unit_system == "us" else ""}" data-saffron-unit-mode="us">US</button>\n'
         '  </div>\n'
+    )
+    jsonld_href = str(node.get("jsonld_href") or "")
+    export_jsonld = bool(node.get("export_jsonld", True))
+    jsonld_btn = (
+        f'    <a class="saffron-action-btn saffron-jsonld-download" href="{_esc_html(jsonld_href)}" '
+        f'download="{_esc_html(rid)}.jsonld" data-saffron-download-jsonld '
+        f'title="Download this recipe as standard schema.org/Recipe JSON-LD">JSON-LD ↓</a>\n'
+        if export_jsonld and jsonld_href
+        else ""
+    )
+    self.body.append(
         '  <div class="saffron-toolbar-group saffron-actions">\n'
         '    <button type="button" class="saffron-action-btn" data-saffron-cook-mode aria-pressed="false" title="Distraction-free kitchen view">Cook Mode</button>\n'
         '    <button type="button" class="saffron-action-btn" data-saffron-copy-list title="Copy scaled ingredients to clipboard">Copy List</button>\n'
         '    <button type="button" class="saffron-action-btn" data-saffron-print title="Print recipe card with scaled quantities">Print</button>\n'
-        '  </div>\n'
+        + jsonld_btn
+        + '  </div>\n'
         '</div>\n'
         '<div class="saffron-scale-status" data-saffron-scale-status hidden aria-live="polite">\n'
         '  <span class="saffron-scale-status-text" data-saffron-scale-status-text></span>\n'
@@ -295,10 +307,50 @@ def html_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
 
 
 def html_depart_recipe_card_node(self: Any, node: recipe_card_node) -> None:
+    schema_url = str(node.get("schema_url") or "https://schema.org/Recipe")
     if _is_epub_translator(self):
-        self.body.append("</div>\n")
+        self.body.append(
+            f'<p class="saffron-epub-schema">Standard: '
+            f'<a href="{_esc_html(schema_url)}">schema.org/Recipe</a></p>\n'
+            "</div>\n"
+        )
     else:
-        self.body.append("</section>\n")
+        rid = str(node.get("recipe_id") or "recipe")
+        fmt_raw = str(node.get("schema_format") or "none").lower()
+        fmt_labels = {
+            "json-ld": "JSON-LD",
+            "microdata": "Microdata",
+            "rdfa": "RDFa",
+            "turtle": "RDF/Turtle",
+            "rdfxml": "RDF/XML",
+            "nt": "RDF/N-Triples",
+            "n3": "RDF/N3",
+            "trig": "RDF/TriG",
+            "nquads": "RDF/N-Quads",
+            "none": "Plain / RST",
+        }
+        fmt_label = fmt_labels.get(fmt_raw, fmt_raw.upper())
+        jsonld_href = str(node.get("jsonld_href") or "")
+        export_jsonld = bool(node.get("export_jsonld", True))
+        dl_link = (
+            f'<a class="saffron-schema-dl" href="{_esc_html(jsonld_href)}" '
+            f'download="{_esc_html(rid)}.jsonld" data-saffron-schema-download>'
+            f'Download JSON-LD ({_esc_html(rid)}.jsonld)</a>'
+            if export_jsonld and jsonld_href
+            else ""
+        )
+        self.body.append(
+            '<footer class="saffron-schema-footer">\n'
+            '  <span class="saffron-schema-meta">'
+            f'Standard: <a href="{_esc_html(schema_url)}" target="_blank" rel="noopener noreferrer" '
+            'data-saffron-schema-link title="Look up standard Recipe fields on schema.org">'
+            'schema.org/Recipe</a> '
+            f'<span class="saffron-schema-fmt">({_esc_html(fmt_label)})</span>'
+            '</span>\n'
+            f'  {dl_link}\n'
+            '</footer>\n'
+            '</section>\n'
+        )
 
 
 def html_visit_recipe_hero_node(self: Any, node: recipe_hero_node) -> None:
@@ -980,6 +1032,8 @@ def latex_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
 
 
 def latex_depart_recipe_card_node(self: Any, node: recipe_card_node) -> None:
+    schema_url = str(node.get("schema_url") or "https://schema.org/Recipe")
+    self.body.append(f"\\saffronSchemaRef{{{schema_url}}}\n")
     self.body.append("\\end{saffronRecipeCard}\n")
 
 
@@ -1162,6 +1216,8 @@ def _text_visit_recipe_card(self: Any, node: recipe_card_node) -> None:
 
 
 def _text_depart_recipe_card(self: Any, node: recipe_card_node) -> None:
+    schema_url = str(node.get("schema_url") or "https://schema.org/Recipe")
+    self.add_text(f"\nRecipe standard: {schema_url}\n")
     self.end_state()
 
 
@@ -1422,6 +1478,11 @@ def _build_portable_recipe_children(card: recipe_card_node) -> list[nodes.Node]:
         else:
             _inline_to_standard(ch)
             children.append(ch)
+    schema_url = str(card.get("schema_url") or "https://schema.org/Recipe")
+    ref_p = nodes.paragraph()
+    ref_p += nodes.Text("Recipe standard: ")
+    ref_p += nodes.reference(text="schema.org/Recipe", refuri=schema_url)
+    children.append(ref_p)
     return children
 
 
@@ -1509,6 +1570,7 @@ _FALLBACK_LATEX_PREAMBLE = r"""
 \providecommand{\saffronEquipmentList}[2]{\par\smallskip\noindent\textbf{#1:} #2\par\smallskip}
 \providecommand{\saffronNutritionStrip}[2]{\par\smallskip\noindent\textbf{#1:} #2\par\smallskip}
 \providecommand{\saffronNutritionMixed}[4]{\par\smallskip\noindent\textbf{#1}\ifx&#2&\else\ \textit{(#2)}\fi\par\noindent\textbf{Per 100 g (mixed):} #4\ifx&#3&\else\par\noindent #3\fi\par\smallskip}
+\providecommand{\saffronSchemaRef}[1]{\par\smallskip\noindent{\footnotesize\textit{Recipe standard:} \href{#1}{schema.org/Recipe}}\par}
 \providecommand{\saffronTimer}[1]{\textbf{[#1]}}
 \makeatletter
 \@ifundefined{saffronRecipeCard}{%
