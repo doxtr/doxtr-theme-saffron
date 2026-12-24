@@ -1803,3 +1803,99 @@ def test_multi_image_transfer_rendering_and_opt_out(tmp_path: Path, monkeypatch)
     assert fork_doc["image"]["url"] == "../images/hearth-copy.png"
     assert fork_doc["recipeInstructions"][0]["image"]["url"] == "../images/hearth-copy-step-1.png"
     assert fork_doc["recipeInstructions"][1]["image"]["url"] == "../images/hearth-copy-step-2.png"
+
+
+def test_allergen_detection_food_exclusions_and_catalog_metadata(tmp_path: Path) -> None:
+    from doxtr_theme_saffron.allergens import (
+        detect_allergens,
+        recipe_matches_exclusions,
+        text_matches_excluded_food,
+    )
+
+    # False-positive guards
+    assert "nuts" not in detect_allergens(["1 kg butternut squash", "1/2 tsp freshly grated nutmeg", "1 doughnut"])
+    assert "eggs" not in detect_allergens(["2 Japanese eggplants", "1 aubergine"])
+    assert "gluten" not in detect_allergens(["40 g almond flour", "1/3 cup buckwheat flour", "100 g rice flour", "gluten-free soy sauce"])
+    assert "dairy" not in detect_allergens(["400 ml coconut milk", "2 tbsp peanut butter", "20 g cocoa butter", "1 butternut squash"])
+    # Real allergen detections
+    assert detect_allergens(["30 g toasted slivered almonds", "2 balls fresh burrata"]) == ["nuts", "dairy"]
+    assert detect_allergens(["250 g extra-firm tofu", "2 tbsp white miso paste", "2 tbsp toasted sesame oil"]) == ["soy", "sesame"]
+    assert detect_allergens(["750 g all-purpose flour", "375 g unsalted butter", "2 large eggs"]) == ["dairy", "gluten", "eggs"]
+
+    # Word-boundary & singular/plural food exclusion matching
+    assert text_matches_excluded_food("40 g almond flour", "almonds") is True
+    assert text_matches_excluded_food("30 g toasted slivered almonds", "almond") is True
+    assert text_matches_excluded_food("2 Japanese eggplants", "egg") is False
+    assert text_matches_excluded_food("100 ml champagne", "ham") is False
+
+    assert recipe_matches_exclusions(
+        ["nuts", "dairy"],
+        ["300 g broccolini", "30 g toasted slivered almonds"],
+        title="Charred Broccolini",
+        exclude_allergens=["nuts"],
+    ) is True
+    assert recipe_matches_exclusions(
+        [],
+        ["1 kg butternut squash", "1/2 tsp nutmeg"],
+        title="Butternut Squash Velouté",
+        exclude_allergens=["nuts"],
+        exclude_foods=["almonds"],
+    ) is False
+
+    # Sphinx HTML build emits finder exclusion controls, card metadata, + Plan button, and catalog summary
+    src = tmp_path / "src_alg"
+    (src / "mains").mkdir(parents=True)
+    (src / "conf.py").write_text(
+        'project = "AllergenTest"\n'
+        'extensions = ["doxtr_theme_saffron"]\n'
+        'doxtr_theme_saffron_public_base_url = "https://openrecipe.eu"\n'
+        'doxtr_theme_saffron_export_catalog_api = True\n',
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text(
+        "Recipes\n=======\n\n.. recipe-index::\n\n.. toctree::\n\n   mains/index\n",
+        encoding="utf-8",
+    )
+    (src / "mains" / "index.rst").write_text("Mains\n=====\n\n.. toctree::\n   :glob:\n\n   *\n", encoding="utf-8")
+    (src / "mains" / "almond-dish.jsonld").write_text(
+        json.dumps(
+            {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "identifier": "almond-dish",
+                "name": "Almond Broccolini",
+                "recipeYield": "2 servings",
+                "recipeIngredient": ["300 g broccolini", "30 g toasted slivered almonds"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "Char and serve."}],
+                "nutrition": {
+                    "@type": "NutritionInformation",
+                    "calories": "320 calories",
+                    "proteinContent": "12 g",
+                    "carbohydrateContent": "14 g",
+                    "fatContent": "22 g",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    html_out = tmp_path / "html_alg"
+    Sphinx(src, src, html_out, tmp_path / "dt_alg", buildername="html").build(force_all=True)
+
+    index_html = (html_out / "index.html").read_text(encoding="utf-8")
+    assert 'data-saffron-finder-exclude' in index_html
+    assert 'data-saffron-avoid-allergen="nuts"' in index_html
+    assert 'data-allergens="nuts"' in index_html
+    assert "Contains: Tree Nuts" in index_html
+    assert 'data-saffron-plan-add-card="almond-dish"' in index_html
+    assert 'data-saffron-open-meal-plan' in index_html
+
+    detail_html = (html_out / "mains" / "almond-dish.html").read_text(encoding="utf-8")
+    assert "Contains: Tree Nuts" in detail_html
+    assert 'data-saffron-plan-add="almond-dish"' in detail_html
+
+    catalog = json.loads((html_out / "api" / "v1" / "catalog.json").read_text(encoding="utf-8"))
+    entry = catalog["recipes"][0]
+    assert entry["allergens"] == ["nuts"]
+    assert entry["nutrition_summary"]["has_nutrition"] is True
+    assert entry["nutrition_summary"]["per_serving"]["calories"] == 320.0
+    assert entry["nutrition_summary"]["per_serving"].get("fiberContent", 0) > 0

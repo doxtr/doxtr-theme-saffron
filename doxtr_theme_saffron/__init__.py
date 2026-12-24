@@ -40,7 +40,7 @@ from .schema_recipe import (
     serialize_schema_rdf,
 )
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = PACKAGE_DIR / "assets"

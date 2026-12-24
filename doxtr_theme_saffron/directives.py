@@ -13,6 +13,7 @@ from docutils.parsers.rst import Directive, directives
 from sphinx.util import logging
 from sphinx.util.docutils import SphinxRole
 
+from .allergens import detect_allergens
 from .nutrition_db import (
     DEFAULT_DB_PATH,
     DEFAULT_NUTRITION_FIELDS,
@@ -473,6 +474,86 @@ def populate_card_from_schema(
     return equip_items, note_items
 
 
+def _build_nutrition_summary(
+    primary_profile: dict[str, Any] | None,
+    base_schema: dict[str, Any] | None,
+    *,
+    base_servings: float,
+    yield_unit: str,
+    fallback_profile: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build compact per-serving and total nutrient dicts for meal-plan math."""
+    keys = (
+        "calories",
+        "proteinContent",
+        "carbohydrateContent",
+        "fatContent",
+        "fiberContent",
+        "sodiumContent",
+        "sugarContent",
+    )
+    per_serving: dict[str, float] = {}
+    total: dict[str, float] = {}
+    if isinstance(primary_profile, dict):
+        for item in primary_profile.get("nutrients_per_serving") or ():
+            if isinstance(item, dict) and item.get("key") in keys:
+                try:
+                    per_serving[str(item["key"])] = round(float(item["value"]), 2)
+                except (TypeError, ValueError):
+                    pass
+        for item in primary_profile.get("nutrients_total") or ():
+            if isinstance(item, dict) and item.get("key") in keys:
+                try:
+                    total[str(item["key"])] = round(float(item["value"]), 2)
+                except (TypeError, ValueError):
+                    pass
+
+    if not per_serving and isinstance(base_schema, dict):
+        raw_nutr = base_schema.get("nutrition")
+        if isinstance(raw_nutr, dict):
+            for k in keys:
+                raw_val = raw_nutr.get(k)
+                if raw_val is None or raw_val == "":
+                    continue
+                m = re.search(r"([0-9]+(?:[.,][0-9]+)?)", str(raw_val))
+                if m:
+                    val = float(m.group(1).replace(",", "."))
+                    per_serving[k] = round(val, 2)
+                    if base_servings > 0:
+                        total[k] = round(val * base_servings, 2)
+
+    if isinstance(fallback_profile, dict):
+        for item in fallback_profile.get("nutrients_per_serving") or ():
+            if isinstance(item, dict) and item.get("key") in keys:
+                k = str(item["key"])
+                if k not in per_serving:
+                    try:
+                        per_serving[k] = round(float(item["value"]), 2)
+                    except (TypeError, ValueError):
+                        pass
+        for item in fallback_profile.get("nutrients_total") or ():
+            if isinstance(item, dict) and item.get("key") in keys:
+                k = str(item["key"])
+                if k not in total:
+                    try:
+                        total[k] = round(float(item["value"]), 2)
+                    except (TypeError, ValueError):
+                        pass
+
+    if base_servings > 0:
+        for k, v in per_serving.items():
+            if k not in total:
+                total[k] = round(v * base_servings, 2)
+
+    return {
+        "base_servings": float(base_servings),
+        "yield_unit": str(yield_unit or "servings"),
+        "has_nutrition": bool(per_serving),
+        "per_serving": per_serving,
+        "total": total,
+    }
+
+
 def finalize_recipe_card(
     env: Any,
     card: recipe_card_node,
@@ -575,6 +656,7 @@ def finalize_recipe_card(
 
     nutrition_rows: list[tuple[str, str]] = []
     primary_nutrition_profile: dict[str, Any] | None = None
+    auto_profile: dict[str, Any] | None = None
     nutr_nodes = list(card.findall(recipe_nutrition_node))
     effective_nutr_mode = str(
         card.get("nutrition_mode")
@@ -703,6 +785,14 @@ def finalize_recipe_card(
 
     store = _ensure_recipe_store(env)
     entries = store.setdefault(env.docname, [])
+    detected_allergens = detect_allergens(all_ingredients)
+    nutrition_summary = _build_nutrition_summary(
+        primary_nutrition_profile,
+        base_schema,
+        base_servings=base_servings,
+        yield_unit=yield_unit,
+        fallback_profile=auto_profile,
+    )
     record: dict[str, Any] = {
         "id": recipe_id,
         "docname": env.docname,
@@ -724,6 +814,7 @@ def finalize_recipe_card(
         "course": card["course"],
         "cuisine": card["cuisine"],
         "diets": list(card["diets"]),
+        "allergens": detected_allergens,
         "tags": list(card["tags"]),
         "season": card["season"],
         "temp": card["temp"],
@@ -751,6 +842,7 @@ def finalize_recipe_card(
         "notes": note_items,
         "nutrition": [{"label": k, "value": v} for k, v in nutrition_rows],
         "nutrition_profile": primary_nutrition_profile,
+        "nutrition_summary": nutrition_summary,
         "estimated_weight_g": round(est_weight_opt, 2) if est_weight_opt else None,
         "iso_prep": format_iso_duration(card["prep_min"]),
         "iso_cook": format_iso_duration(card["cook_min"]),
@@ -793,6 +885,7 @@ def finalize_recipe_card(
     )
     entries[:] = [e for e in entries if e.get("id") != recipe_id]
     entries.append(record)
+    card["allergens"] = detected_allergens
     card["recipe_record"] = record
     return [card]
 
@@ -1709,7 +1802,9 @@ def _on_build_finished_export_jsonld(app: Any, exception: Exception | None) -> N
                     "cuisine": str(rec.get("cuisine") or ""),
                     "difficulty": str(rec.get("difficulty") or ""),
                     "diets": list(rec.get("diets") or []),
+                    "allergens": list(rec.get("allergens") or []),
                     "tags": list(rec.get("tags") or []),
+                    "nutrition_summary": rec.get("nutrition_summary") or {},
                     "base_servings": float(rec.get("base_servings") or 4.0),
                     "yield_unit": str(rec.get("yield_unit") or "servings"),
                     "prep_min": rec.get("prep_min"),

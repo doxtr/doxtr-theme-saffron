@@ -19,6 +19,7 @@ from typing import Any
 from docutils import nodes
 from sphinx.transforms.post_transforms import SphinxPostTransform
 
+from .allergens import ALLERGEN_CATALOG, ALLERGEN_LABELS
 from .directives import (
     recipe_card_node,
     recipe_equipment_node,
@@ -232,6 +233,14 @@ def html_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
             f'<span class="saffron-pill saffron-pill-tag">#{_esc_html(t)}</span>' for t in tags
         )
         self.body.append(f'<div class="saffron-recipe-pills">{diet_html}{tag_html}</div>\n')
+    rec_allergens = list(node.get("allergens") or [])
+    if rec_allergens:
+        a_labels = ", ".join(ALLERGEN_LABELS.get(a, a.title()) for a in rec_allergens)
+        self.body.append(
+            f'<div class="saffron-recipe-allergens" aria-label="Detected allergens">'
+            f'<span class="saffron-pill saffron-pill-allergen">Contains: {_esc_html(a_labels)}</span>'
+            f'</div>\n'
+        )
 
     # Metadata bar
     meta_items: list[str] = []
@@ -323,6 +332,7 @@ def html_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
         '    <button type="button" class="saffron-action-btn" data-saffron-cook-mode aria-pressed="false" title="Distraction-free kitchen view">Cook Mode</button>\n'
         '    <button type="button" class="saffron-action-btn" data-saffron-copy-list title="Copy scaled ingredients to clipboard">Copy List</button>\n'
         '    <button type="button" class="saffron-action-btn" data-saffron-print title="Print recipe card with scaled quantities">Print</button>\n'
+        f'    <button type="button" class="saffron-action-btn saffron-plan-add-btn" data-saffron-plan-add="{_esc_html(rid)}" title="Add this recipe to your weekly meal plan">+ Plan</button>\n'
         f'    <button type="button" class="saffron-action-btn saffron-remix-btn" data-saffron-remix-recipe="{_esc_html(rid)}" title="Copy &amp; edit this recipe as a new schema.org JSON-LD file">Remix</button>\n'
         + send_kitchen_btn
         + jsonld_btn
@@ -931,10 +941,19 @@ def _render_recipe_card_preview_html(rec: dict[str, Any]) -> str:
     kicker = " · ".join(_esc_html(p) for p in (course, cuisine) if p)
     kicker_html = f'<div class="saffron-card-kicker">{kicker}</div>' if kicker else ""
     summary_html = f'<p class="saffron-card-summary">{summary}</p>' if summary else ""
+    rec_allergens = list(rec.get("allergens") or [])
     badges = "".join(
         f'<span class="saffron-pill saffron-pill-diet">{_esc_html(d)}</span>' for d in diets[:3]
     )
-    badges_html = f'<div class="saffron-card-badges">{badges}</div>' if badges else ""
+    allergen_badge = ""
+    if rec_allergens:
+        shown_alg = [ALLERGEN_LABELS.get(a, a) for a in rec_allergens[:3]]
+        alg_text = ", ".join(shown_alg)
+        if len(rec_allergens) > 3:
+            alg_text = f"{alg_text} +{len(rec_allergens) - 3}"
+        allergen_badge = f'<span class="saffron-pill saffron-pill-allergen">Contains: {_esc_html(alg_text)}</span>'
+    all_badges = f"{badges}{allergen_badge}"
+    badges_html = f'<div class="saffron-card-badges">{all_badges}</div>' if all_badges else ""
     meta_bits = []
     if servings_raw:
         meta_bits.append(_esc_html(servings_raw))
@@ -942,18 +961,32 @@ def _render_recipe_card_preview_html(rec: dict[str, Any]) -> str:
         meta_bits.append(_esc_html(difficulty))
     if rating is not None:
         meta_bits.append(f"★ {float(rating):.1f}")
+    nutr_sum = rec.get("nutrition_summary") or {}
+    per_serv_kcal = (nutr_sum.get("per_serving") or {}).get("calories")
+    kcal_attr = ""
+    if per_serv_kcal is not None:
+        try:
+            kcal_int = int(round(float(per_serv_kcal)))
+            if kcal_int > 0:
+                kcal_attr = str(kcal_int)
+                meta_bits.append(f"{kcal_int} kcal")
+        except (TypeError, ValueError):
+            pass
 
+    rid_esc = _esc_html(rec.get("id") or "")
     return (
         f'<article class="saffron-grid-card" data-saffron-card '
-        f'data-recipe-id="{_esc_html(rec.get("id") or "")}" '
+        f'data-recipe-id="{rid_esc}" '
         f'data-title="{title}" '
         f'data-course="{_esc_html(course.lower())}" '
         f'data-cuisine="{_esc_html(cuisine.lower())}" '
         f'data-difficulty="{_esc_html(difficulty.lower())}" '
         f'data-season="{_esc_html(season.lower())}" '
         f'data-diets="{_esc_html("|".join(d.lower() for d in diets))}" '
+        f'data-allergens="{_esc_html("|".join(a.lower() for a in rec_allergens))}" '
         f'data-tags="{_esc_html("|".join(t.lower() for t in tags))}" '
         f'data-ingredients="{_esc_html("|".join(i.lower() for i in ing_names))}" '
+        f'data-calories="{kcal_attr}" '
         f'data-total-min="{total_min if total_min is not None else ""}" '
         f'data-date="{_esc_html(rec.get("date") or "")}" '
         f'data-rating="{rating if rating is not None else ""}">'
@@ -965,7 +998,9 @@ def _render_recipe_card_preview_html(rec: dict[str, Any]) -> str:
         f"{summary_html}"
         f"{badges_html}"
         f'<div class="saffron-card-meta">{" · ".join(meta_bits)}</div>'
-        f"</div></a></article>\n"
+        f"</div></a>"
+        f'<button type="button" class="saffron-card-plan-btn" data-saffron-plan-add-card="{rid_esc}" title="Add to weekly meal plan" aria-label="Add {title} to meal plan">+ Plan</button>'
+        f"</article>\n"
     )
 
 
@@ -1030,6 +1065,12 @@ def html_visit_recipe_index_node(self: Any, node: recipe_index_node) -> None:
             f'<button type="button" class="saffron-pantry-chip" data-saffron-pantry-chip="{_esc_html(nm)}">{_esc_html(nm)}</button>'
             for nm in top_ings
         )
+        avoid_pills = "".join(
+            f'<button type="button" class="saffron-filter-pill saffron-avoid-pill" '
+            f'data-saffron-avoid-allergen="{_esc_html(item["key"])}" aria-pressed="false">'
+            f'No {_esc_html(item["label"])}</button>'
+            for item in ALLERGEN_CATALOG
+        )
         self.body.append(
             '<div class="saffron-finder-panel">\n'
             '  <div class="saffron-finder-search-row">\n'
@@ -1039,7 +1080,11 @@ def html_visit_recipe_index_node(self: Any, node: recipe_index_node) -> None:
             '    </div>\n'
             '    <div class="saffron-finder-input-wrap">\n'
             '      <label class="doxtr-sr-only" for="saffron-finder-ing">Filter by ingredient</label>\n'
-            '      <input id="saffron-finder-ing" type="search" class="saffron-finder-input" data-saffron-finder-ing placeholder="Filter by ingredient (e.g. flour, saffron)..." autocomplete="off" />\n'
+            '      <input id="saffron-finder-ing" type="search" class="saffron-finder-input" data-saffron-finder-ing placeholder="Include ingredient (e.g. flour, saffron)..." autocomplete="off" />\n'
+            '    </div>\n'
+            '    <div class="saffron-finder-input-wrap">\n'
+            '      <label class="doxtr-sr-only" for="saffron-finder-exclude">Exclude foods or dislikes</label>\n'
+            '      <input id="saffron-finder-exclude" type="search" class="saffron-finder-input" data-saffron-finder-exclude placeholder="Exclude foods / dislikes (e.g. almonds, cilantro, garlic)..." autocomplete="off" />\n'
             '    </div>\n'
             '  </div>\n'
             '  <div class="saffron-finder-selects">\n'
@@ -1055,10 +1100,15 @@ def html_visit_recipe_index_node(self: Any, node: recipe_index_node) -> None:
             '</select>\n'
             '  </div>\n'
             + (f'  <div class="saffron-finder-diets" role="group" aria-label="Dietary filters"><span class="saffron-finder-row-label">Diet:</span>{diet_pills}</div>\n' if diet_pills else "")
+            + f'  <div class="saffron-finder-avoid" role="group" aria-label="Exclude allergens"><span class="saffron-finder-row-label">Avoid:</span>{avoid_pills}</div>\n'
             + (f'  <div class="saffron-finder-pantry" role="group" aria-label="Popular ingredients"><span class="saffron-finder-row-label">Pantry:</span>{ing_chips}</div>\n' if ing_chips else "")
             + '  <div class="saffron-finder-footer">\n'
             f'    <span class="saffron-finder-count" data-saffron-finder-count role="status">Showing {len(recipes)} of {len(recipes)} recipes</span>\n'
-            '    <button type="button" class="saffron-reset-btn" data-saffron-finder-reset hidden>Clear Filters</button>\n'
+            '    <span class="saffron-finder-excl-status" data-saffron-finder-excl-status hidden></span>\n'
+            '    <div class="saffron-finder-footer-actions">\n'
+            '      <button type="button" class="saffron-chip-btn" data-saffron-open-meal-plan>Meal Plan</button>\n'
+            '      <button type="button" class="saffron-reset-btn" data-saffron-finder-reset hidden>Clear Filters</button>\n'
+            '    </div>\n'
             '  </div>\n'
             '</div>\n'
         )
