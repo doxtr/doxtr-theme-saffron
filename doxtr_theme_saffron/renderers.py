@@ -22,6 +22,7 @@ from sphinx.transforms.post_transforms import SphinxPostTransform
 from .directives import (
     recipe_card_node,
     recipe_equipment_node,
+    recipe_gallery_node,
     recipe_hero_node,
     recipe_index_node,
     recipe_ingredients_node,
@@ -292,12 +293,38 @@ def html_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
         if export_jsonld and jsonld_href
         else ""
     )
+    kitchen_connect = bool(node.get("kitchen_connect", False))
+    send_kitchen_btn = (
+        f'    <button type="button" class="saffron-action-btn saffron-send-kitchen-btn" '
+        f'data-saffron-send-kitchen="{_esc_html(rid)}" data-saffron-jsonld-href="{_esc_html(jsonld_href)}" '
+        f'title="Import this recipe into your self-hosted OpenRecipe Kitchen">Send to My Kitchen</button>\n'
+        if kitchen_connect
+        else ""
+    )
+    personal_bar = ""
+    if kitchen_connect:
+        star_btns = "".join(
+            f'<button type="button" class="saffron-star-btn" data-saffron-rate-star="{i}" '
+            f'aria-pressed="false" aria-label="Rate {i} out of 5 stars">☆</button>'
+            for i in range(1, 6)
+        )
+        personal_bar = (
+            f'<div class="saffron-personal-bar" data-saffron-personal-bar="{_esc_html(rid)}">\n'
+            '  <button type="button" class="saffron-personal-fav" data-saffron-fav-btn '
+            'aria-pressed="false" title="Save to browser favorites">♡ Favorite</button>\n'
+            f'  <div class="saffron-personal-stars" role="group" aria-label="Your personal rating">{star_btns}</div>\n'
+            '  <button type="button" class="saffron-personal-yield-btn" data-saffron-save-yield '
+            'title="Remember current yield for this recipe">Save My Yield</button>\n'
+            '  <span class="saffron-personal-sync-badge" data-saffron-pi-badge hidden></span>\n'
+            '</div>\n'
+        )
     self.body.append(
         '  <div class="saffron-toolbar-group saffron-actions">\n'
         '    <button type="button" class="saffron-action-btn" data-saffron-cook-mode aria-pressed="false" title="Distraction-free kitchen view">Cook Mode</button>\n'
         '    <button type="button" class="saffron-action-btn" data-saffron-copy-list title="Copy scaled ingredients to clipboard">Copy List</button>\n'
         '    <button type="button" class="saffron-action-btn" data-saffron-print title="Print recipe card with scaled quantities">Print</button>\n'
         f'    <button type="button" class="saffron-action-btn saffron-remix-btn" data-saffron-remix-recipe="{_esc_html(rid)}" title="Copy &amp; edit this recipe as a new schema.org JSON-LD file">Remix</button>\n'
+        + send_kitchen_btn
         + jsonld_btn
         + '  </div>\n'
         '</div>\n'
@@ -305,6 +332,7 @@ def html_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
         '  <span class="saffron-scale-status-text" data-saffron-scale-status-text></span>\n'
         '  <button type="button" class="saffron-reset-btn" data-saffron-reset>Reset (1×)</button>\n'
         '</div>\n'
+        + personal_bar
     )
 
 
@@ -361,6 +389,15 @@ def html_visit_recipe_hero_node(self: Any, node: recipe_hero_node) -> None:
 
 
 def html_depart_recipe_hero_node(self: Any, node: recipe_hero_node) -> None:
+    self.body.append("</div>\n")
+
+
+def html_visit_recipe_gallery_node(self: Any, node: recipe_gallery_node) -> None:
+    cls = "saffron-epub-gallery" if _is_epub_translator(self) else "saffron-recipe-gallery"
+    self.body.append(f'<div class="{cls}" aria-label="Additional photos">\n')
+
+
+def html_depart_recipe_gallery_node(self: Any, node: recipe_gallery_node) -> None:
     self.body.append("</div>\n")
 
 
@@ -1157,6 +1194,14 @@ def latex_depart_recipe_hero_node(self: Any, node: recipe_hero_node) -> None:
     self.body.append("\\end{center}\n")
 
 
+def latex_visit_recipe_gallery_node(self: Any, node: recipe_gallery_node) -> None:
+    self.body.append("\n\\begin{center}\n")
+
+
+def latex_depart_recipe_gallery_node(self: Any, node: recipe_gallery_node) -> None:
+    self.body.append("\\end{center}\n")
+
+
 def latex_visit_recipe_ingredients_node(self: Any, node: recipe_ingredients_node) -> None:
     items = list(node.get("items") or [])
     block_title = str(node.get("group") or "")
@@ -1542,7 +1587,7 @@ def _build_portable_recipe_children(card: recipe_card_node) -> list[nodes.Node]:
         children.append(_make_table(["Attribute", "Value"], meta_rows))
 
     for ch in list(card.children):
-        if isinstance(ch, recipe_hero_node):
+        if isinstance(ch, (recipe_hero_node, recipe_gallery_node)):
             for img in list(ch.findall(nodes.image)):
                 children.append(img.deepcopy())
         elif isinstance(ch, recipe_ingredients_node):
@@ -1736,6 +1781,12 @@ def register_saffron_node_visitors(app: Any) -> None:
             recipe_hero_node,
             (html_visit_recipe_hero_node, html_depart_recipe_hero_node),
             (latex_visit_recipe_hero_node, latex_depart_recipe_hero_node),
+            (_noop, _noop),
+        ),
+        (
+            recipe_gallery_node,
+            (html_visit_recipe_gallery_node, html_depart_recipe_gallery_node),
+            (latex_visit_recipe_gallery_node, latex_depart_recipe_gallery_node),
             (_noop, _noop),
         ),
         (

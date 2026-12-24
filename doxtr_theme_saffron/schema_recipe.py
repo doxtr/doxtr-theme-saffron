@@ -553,7 +553,7 @@ def _rdf_subject_to_dict(g: Graph, subj: Any, seen: set[Any]) -> dict[str, Any]:
             continue
         pname = _strip_schema_prefix(str(p))
         val = _rdf_node_to_py(g, o, local_seen)
-        if isinstance(val, list) and pname in ("recipeIngredient", "recipeInstructions", "tool", "suitableForDiet", "keywords", "hasPart"):
+        if isinstance(val, list) and pname in ("recipeIngredient", "recipeInstructions", "tool", "suitableForDiet", "keywords", "hasPart", "image"):
             for item in val:
                 _append_prop(out, pname, item)
         else:
@@ -827,15 +827,51 @@ def load_schema_recipe(
 # ---------------------------------------------------------------------------
 # Bidirectional Model Conversion (Schema.org <-> Saffron Internal Model)
 # ---------------------------------------------------------------------------
+def _normalize_image_entries(raw_img: Any, fallback_alt: str = "") -> list[dict[str, str]]:
+    """Return order-preserving, URL-deduplicated ``[{"url": ..., "alt": ...}]`` image entries."""
+    out: list[dict[str, str]] = []
+    seen: set[str] = set()
+
+    def _visit(item: Any) -> None:
+        if not item:
+            return
+        if isinstance(item, list):
+            for sub in item:
+                _visit(sub)
+            return
+        if isinstance(item, dict):
+            raw_url = item.get("url") or item.get("contentUrl") or item.get("@id") or ""
+            if isinstance(raw_url, list):
+                urls = [str(u).strip() for u in raw_url if str(u or "").strip()]
+            else:
+                u_str = str(raw_url or "").strip()
+                urls = [u_str] if u_str else []
+            alt = str(item.get("caption") or item.get("description") or item.get("name") or fallback_alt).strip()
+            for u in urls:
+                if u not in seen:
+                    seen.add(u)
+                    out.append({"url": u, "alt": alt})
+            return
+        u_str = str(item).strip()
+        if u_str and u_str not in seen:
+            seen.add(u_str)
+            out.append({"url": u_str, "alt": str(fallback_alt or "").strip()})
+
+    _visit(raw_img)
+    return out
+
+
+def _extract_all_images(raw_img: Any, fallback_alt: str = "") -> tuple[str, str, list[dict[str, str]]]:
+    entries = _normalize_image_entries(raw_img, fallback_alt=fallback_alt)
+    if not entries:
+        return "", str(fallback_alt or "").strip(), []
+    hero = entries[0]
+    return hero["url"], hero["alt"] or str(fallback_alt or "").strip(), entries[1:]
+
+
 def _extract_image_and_alt(raw_img: Any, fallback_alt: str = "") -> tuple[str, str]:
-    if not raw_img:
-        return "", fallback_alt
-    item = raw_img[0] if isinstance(raw_img, list) and raw_img else raw_img
-    if isinstance(item, dict):
-        url = str(item.get("url") or item.get("contentUrl") or item.get("@id") or "").strip()
-        alt = str(item.get("caption") or item.get("description") or item.get("name") or fallback_alt).strip()
-        return url, alt
-    return str(item).strip(), fallback_alt
+    hero_url, hero_alt, _extras = _extract_all_images(raw_img, fallback_alt=fallback_alt)
+    return hero_url, hero_alt
 
 
 def _extract_author(raw_author: Any, default_author: str = "") -> str:
@@ -915,8 +951,11 @@ def _extract_ingredients_with_groups(schema_dict: dict[str, Any], props: dict[st
     return [p.to_dict() for p in parsed]
 
 
-def _extract_steps_and_notes(schema_dict: dict[str, Any]) -> tuple[list[str], list[dict[str, str]]]:
+def _extract_steps_images_and_notes(
+    schema_dict: dict[str, Any],
+) -> tuple[list[str], list[list[dict[str, str]]], list[dict[str, str]]]:
     steps: list[str] = []
+    step_images: list[list[dict[str, str]]] = []
     notes: list[dict[str, str]] = []
 
     def visit(item: Any) -> None:
@@ -927,6 +966,7 @@ def _extract_steps_and_notes(schema_dict: dict[str, Any]) -> tuple[list[str], li
                 cleaned = part.strip()
                 if cleaned:
                     steps.append(cleaned)
+                    step_images.append([])
             return
         if isinstance(item, list):
             for sub in item:
@@ -950,8 +990,14 @@ def _extract_steps_and_notes(schema_dict: dict[str, Any]) -> tuple[list[str], li
             text = str(item.get("text") or item.get("name") or "").strip()
             if text:
                 steps.append(text)
+                step_images.append(_normalize_image_entries(item.get("image"), fallback_alt=""))
 
     visit(schema_dict.get("recipeInstructions"))
+    return steps, step_images, notes
+
+
+def _extract_steps_and_notes(schema_dict: dict[str, Any]) -> tuple[list[str], list[dict[str, str]]]:
+    steps, _step_images, notes = _extract_steps_images_and_notes(schema_dict)
     return steps, notes
 
 
@@ -1092,7 +1138,7 @@ def schema_to_saffron_model(
     temp_raw = ov.get("temp") or ov.get("oven") or props.get("ovenTemperature") or ""
     temp_info = parse_temperature(str(temp_raw)) if temp_raw else None
 
-    img_url, img_alt = _extract_image_and_alt(schema_dict.get("image"), fallback_alt=title)
+    img_url, img_alt, extra_images = _extract_all_images(schema_dict.get("image"), fallback_alt=title)
     image = str(ov.get("image") or img_url).strip()
     image_alt = str(ov.get("image-alt") or img_alt or title).strip()
 
@@ -1102,7 +1148,7 @@ def schema_to_saffron_model(
     rating_val = _parse_rating_value(ov.get("rating") if ov.get("rating") else schema_dict.get("aggregateRating"))
 
     ingredients = _extract_ingredients_with_groups(schema_dict, props)
-    steps, notes = _extract_steps_and_notes(schema_dict)
+    steps, step_images, notes = _extract_steps_images_and_notes(schema_dict)
     equipment = []
     for tool in _as_list(schema_dict.get("tool")):
         if isinstance(tool, dict):
@@ -1138,12 +1184,14 @@ def schema_to_saffron_model(
         "temp": temp_info,
         "image": image,
         "image_alt": image_alt,
+        "extra_images": extra_images,
         "author": author,
         "source": source,
         "date": date_str,
         "rating": rating_val,
         "ingredients": ingredients,
         "steps": steps,
+        "step_images": step_images,
         "equipment": equipment,
         "nutrition": nutrition,
         "notes": notes,
@@ -1172,11 +1220,21 @@ def _nutrition_rows_to_schema_dict(rows: list[tuple[str, str]], *, serving_size:
     return out
 
 
+def _make_schema_image_object(url: str, alt: str = "", title: str = "") -> dict[str, Any]:
+    obj: dict[str, Any] = {"@type": "ImageObject", "url": url}
+    clean_alt = str(alt or "").strip()
+    if clean_alt and clean_alt != title:
+        obj["caption"] = clean_alt
+    return obj
+
+
 def saffron_to_schema_jsonld(
     record: dict[str, Any],
     *,
     base_schema: dict[str, Any] | None = None,
     image_url: str | None = None,
+    extra_image_urls: list[dict[str, str]] | None = None,
+    step_image_urls: list[list[dict[str, str]]] | None = None,
 ) -> dict[str, Any]:
     """Emit a clean, spec-compliant ``https://schema.org/Recipe`` JSON-LD dict."""
     ld: dict[str, Any] = dict(base_schema) if isinstance(base_schema, dict) else {}
@@ -1213,13 +1271,23 @@ def saffron_to_schema_jsonld(
     if iso_total:
         ld["totalTime"] = iso_total
 
+    title_str = str(record.get("title") or "")
+    eff_extra_imgs = extra_image_urls if extra_image_urls is not None else list(record.get("extra_images") or [])
     if image_url:
-        alt = str(record.get("image_alt") or record.get("title") or "")
-        ld["image"] = (
-            {"@type": "ImageObject", "url": image_url, "caption": alt}
-            if alt and alt != record.get("title")
-            else image_url
-        )
+        alt = str(record.get("image_alt") or title_str)
+        if eff_extra_imgs:
+            img_list = [_make_schema_image_object(image_url, alt, title_str)]
+            for ex in eff_extra_imgs:
+                ex_url = str((ex or {}).get("url") or "").strip()
+                if ex_url:
+                    img_list.append(_make_schema_image_object(ex_url, str(ex.get("alt") or ""), title_str))
+            ld["image"] = img_list
+        else:
+            ld["image"] = (
+                {"@type": "ImageObject", "url": image_url, "caption": alt}
+                if alt and alt != title_str
+                else image_url
+            )
 
     ings = list(record.get("ingredients") or [])
     if ings:
@@ -1243,11 +1311,32 @@ def saffron_to_schema_jsonld(
     else:
         groups_ordered = []
 
+    eff_step_imgs: list[list[dict[str, str]]]
+    if step_image_urls is not None:
+        eff_step_imgs = step_image_urls
+    elif record.get("step_images") is not None:
+        eff_step_imgs = list(record.get("step_images") or [])
+    elif isinstance(base_schema, dict) and base_schema.get("recipeInstructions"):
+        _bs, eff_step_imgs, _bn = _extract_steps_images_and_notes(base_schema)
+    else:
+        eff_step_imgs = []
+
     instructions: list[dict[str, Any]] = []
-    for step in record.get("steps_plain") or record.get("steps") or []:
+    for idx, step in enumerate(record.get("steps_plain") or record.get("steps") or []):
         s_txt = str(step).strip()
         if s_txt:
-            instructions.append({"@type": "HowToStep", "text": s_txt})
+            step_obj: dict[str, Any] = {"@type": "HowToStep", "text": s_txt}
+            if idx < len(eff_step_imgs) and eff_step_imgs[idx]:
+                s_objs = [
+                    _make_schema_image_object(str(si.get("url") or "").strip(), str(si.get("alt") or ""), title_str)
+                    for si in eff_step_imgs[idx]
+                    if str((si or {}).get("url") or "").strip()
+                ]
+                if len(s_objs) == 1:
+                    step_obj["image"] = s_objs[0]
+                elif len(s_objs) > 1:
+                    step_obj["image"] = s_objs
+            instructions.append(step_obj)
     for note in record.get("notes") or []:
         if isinstance(note, dict) and note.get("text"):
             tip: dict[str, Any] = {

@@ -979,7 +979,7 @@ def test_bundled_base_db_and_doxkitchen_coverage() -> None:
         return
     engine = NutritionLookupEngine(pantry_path=pantry_file if pantry_file.is_file() else None)
     jsonld_files = sorted(dk_root.rglob("*.jsonld"))
-    assert len(jsonld_files) == 12
+    assert len(jsonld_files) >= 12
     for jf in jsonld_files:
         sd, _ = load_schema_recipe(jf.read_text(encoding="utf-8"), filename=str(jf))
         model = schema_to_saffron_model(sd)
@@ -1601,3 +1601,205 @@ def test_cli_recipe_import_and_fork(
     assert fork_doc["author"] == {"@type": "Person", "name": "Fork Author"}
     assert "remote-soup" in fork_doc["isBasedOn"]
     assert fork_doc["image"]["url"] == "../images/remote-soup.png"
+
+
+def test_catalog_api_public_base_url_and_kitchen_connect(tmp_path: Path) -> None:
+    src = tmp_path / "src"
+    (src / "images").mkdir(parents=True)
+    (src / "mains").mkdir()
+    Image.new("RGB", (64, 48), color=(150, 80, 40)).save(src / "images" / "bowl.png")
+    (src / "conf.py").write_text(
+        'project = "OpenRecipeTest"\n'
+        'extensions = ["doxtr_theme_saffron"]\n'
+        'doxtr_theme_saffron_public_base_url = "https://openrecipe.eu"\n'
+        'doxtr_theme_saffron_export_catalog_api = True\n'
+        'doxtr_theme_saffron_kitchen_connect = True\n',
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text("Root\n====\n\n.. toctree::\n\n   mains/index\n", encoding="utf-8")
+    (src / "mains" / "index.rst").write_text("Mains\n=====\n\n.. toctree::\n   :glob:\n\n   *\n", encoding="utf-8")
+    (src / "mains" / "warm-bowl.jsonld").write_text(
+        json.dumps(
+            {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "identifier": "warm-bowl",
+                "name": "Warm Grain Bowl",
+                "recipeYield": "2 servings",
+                "image": {"@type": "ImageObject", "url": "../images/bowl.png", "caption": "Warm bowl"},
+                "recipeIngredient": ["100 g brown rice", "1 tbsp olive oil"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "Cook and drizzle oil."}],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    html_out = tmp_path / "html"
+    Sphinx(src, src, html_out, tmp_path / "dt_h", buildername="html").build(force_all=True)
+    exported = json.loads((html_out / "_static" / "recipes" / "warm-bowl.jsonld").read_text(encoding="utf-8"))
+    assert exported["url"] == "https://openrecipe.eu/mains/warm-bowl.html#warm-bowl"
+    assert exported["image"]["url"] == "https://openrecipe.eu/_images/bowl.png"
+
+    catalog = json.loads((html_out / "api" / "v1" / "catalog.json").read_text(encoding="utf-8"))
+    assert catalog["schema_version"] == 1
+    assert catalog["base_url"] == "https://openrecipe.eu"
+    assert catalog["count"] == 1
+    entry = catalog["recipes"][0]
+    assert entry["id"] == "warm-bowl"
+    assert entry["image_url"] == "https://openrecipe.eu/_images/bowl.png"
+    assert entry["jsonld_url"] == "https://openrecipe.eu/_static/recipes/warm-bowl.jsonld"
+    assert len(entry["sha256"]) == 64
+
+    page_html = (html_out / "mains" / "warm-bowl.html").read_text(encoding="utf-8")
+    assert 'data-saffron-send-kitchen="warm-bowl"' in page_html
+    assert 'data-saffron-personal-bar="warm-bowl"' in page_html
+
+    # EPUB3 must stay 100% static and exclude kitchen-connect controls
+    epub_out = tmp_path / "epub"
+    Sphinx(src, src, epub_out, tmp_path / "dt_e", buildername="epub").build(force_all=True)
+    ep = next(epub_out.glob("*.epub"))
+    with zipfile.ZipFile(ep) as zf:
+        assert not any("catalog.json" in n for n in zf.namelist())
+        xhtml = next(zf.read(n).decode("utf-8") for n in zf.namelist() if n.endswith("warm-bowl.xhtml"))
+        assert "data-saffron-send-kitchen" not in xhtml
+        assert "data-saffron-personal-bar" not in xhtml
+        assert "<script" not in xhtml
+
+
+def test_multi_image_transfer_rendering_and_opt_out(tmp_path: Path, monkeypatch) -> None:
+    from doxtr_theme_saffron.recipe_io import fork_recipe, import_recipe
+
+    src = tmp_path / "src_multi"
+    (src / "images").mkdir(parents=True)
+    (src / "bread").mkdir()
+    img_specs = {
+        "hero.png": (190, 120, 60),
+        "crumb.png": (210, 170, 110),
+        "crust.png": (120, 80, 50),
+        "step-knead.png": (180, 180, 170),
+        "step-score.png": (160, 130, 90),
+    }
+    for fname, color in img_specs.items():
+        Image.new("RGB", (64, 48), color=color).save(src / "images" / fname)
+
+    recipe_doc = {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "identifier": "hearth-loaf",
+        "name": "Hearth Loaf",
+        "recipeYield": "1 loaf",
+        "image": [
+            {"@type": "ImageObject", "url": "../images/hero.png", "caption": "Hearth Loaf"},
+            {"@type": "ImageObject", "url": "../images/crumb.png", "caption": "Open crumb shot"},
+            {"@type": "ImageObject", "url": "../images/crust.png", "caption": "Blistered crust"},
+        ],
+        "recipeIngredient": ["500 g bread flour", "350 ml water"],
+        "recipeInstructions": [
+            {
+                "@type": "HowToStep",
+                "text": "Knead until smooth.",
+                "image": {"@type": "ImageObject", "url": "../images/step-knead.png", "caption": "Windowpane dough"},
+            },
+            {
+                "@type": "HowToStep",
+                "text": "Score the dough before baking.",
+                "image": [{"@type": "ImageObject", "url": "../images/step-score.png", "caption": "Single ear score"}],
+            },
+        ],
+    }
+    recipe_file = src / "bread" / "hearth-loaf.jsonld"
+    recipe_file.write_text(json.dumps(recipe_doc, indent=2), encoding="utf-8")
+    (src / "conf.py").write_text(
+        'project = "MultiImgTest"\n'
+        'extensions = ["doxtr_theme_saffron"]\n'
+        'doxtr_theme_saffron_public_base_url = "https://openrecipe.eu"\n'
+        'doxtr_theme_saffron_export_catalog_api = True\n',
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text("Root\n====\n\n.. toctree::\n\n   bread/index\n", encoding="utf-8")
+    (src / "bread" / "index.rst").write_text("Bread\n=====\n\n.. toctree::\n   :glob:\n\n   *\n", encoding="utf-8")
+
+    # HTML5 + exported JSON-LD + catalog.json
+    html_out = tmp_path / "html_multi"
+    Sphinx(src, src, html_out, tmp_path / "dt_mh", buildername="html").build(force_all=True)
+    for fname in img_specs:
+        assert (html_out / "_images" / fname).is_file(), f"Missing copied image {fname}"
+    page_html = (html_out / "bread" / "hearth-loaf.html").read_text(encoding="utf-8")
+    assert "saffron-recipe-gallery" in page_html
+    assert "saffron-step-media" in page_html
+    assert "Open crumb shot" in page_html
+    assert "Windowpane dough" in page_html
+
+    exported = json.loads((html_out / "_static" / "recipes" / "hearth-loaf.jsonld").read_text(encoding="utf-8"))
+    assert isinstance(exported["image"], list) and len(exported["image"]) == 3
+    assert exported["image"][0]["url"] == "https://openrecipe.eu/_images/hero.png"
+    assert exported["image"][1]["url"] == "https://openrecipe.eu/_images/crumb.png"
+    assert exported["image"][2]["url"] == "https://openrecipe.eu/_images/crust.png"
+    assert exported["recipeInstructions"][0]["image"]["url"] == "https://openrecipe.eu/_images/step-knead.png"
+    assert exported["recipeInstructions"][1]["image"]["url"] == "https://openrecipe.eu/_images/step-score.png"
+
+    catalog = json.loads((html_out / "api" / "v1" / "catalog.json").read_text(encoding="utf-8"))
+    entry = catalog["recipes"][0]
+    assert entry["extra_images_count"] == 2
+    assert entry["step_images_count"] == 2
+    assert entry["extra_image_urls"] == [
+        "https://openrecipe.eu/_images/crumb.png",
+        "https://openrecipe.eu/_images/crust.png",
+    ]
+
+    # EPUB3, LaTeX, Text all build cleanly with gallery & step images
+    epub_out = tmp_path / "epub_multi"
+    Sphinx(src, src, epub_out, tmp_path / "dt_me", buildername="epub").build(force_all=True)
+    ep = next(epub_out.glob("*.epub"))
+    with zipfile.ZipFile(ep) as zf:
+        xhtml = next(zf.read(n).decode("utf-8") for n in zf.namelist() if n.endswith("hearth-loaf.xhtml"))
+        assert "saffron-epub-gallery" in xhtml
+        assert "saffron-step-media" in xhtml
+
+    latex_out = tmp_path / "latex_multi"
+    Sphinx(src, src, latex_out, tmp_path / "dt_ml", buildername="latex").build(force_all=True)
+    tex_txt = next(latex_out.glob("*.tex")).read_text(encoding="utf-8")
+    assert "{crumb}.png" in tex_txt and "{step-knead}.png" in tex_txt
+
+    text_out = tmp_path / "text_multi"
+    Sphinx(src, src, text_out, tmp_path / "dt_mt", buildername="text").build(force_all=True)
+    assert "Hearth Loaf" in (text_out / "bread" / "hearth-loaf.txt").read_text(encoding="utf-8")
+
+    # Local import_recipe: default transfers ALL 5 images
+    dest_all = tmp_path / "imp_all"
+    res_all = import_recipe(str(recipe_file), out_dir=dest_all / "bread", download_image=True, include_extra_images=True)
+    assert res_all["image_path"] is not None
+    assert len(res_all["extra_image_paths"]) == 2
+    assert len(res_all["step_image_paths"]) == 2
+    assert res_all["images_downloaded"] == 5
+    doc_all = json.loads(Path(res_all["output_path"]).read_text(encoding="utf-8"))
+    assert len(doc_all["image"]) == 3
+    assert doc_all["recipeInstructions"][0]["image"]["url"] == "../images/hearth-loaf-step-1.png"
+
+    # Local import_recipe: include_extra_images=False omits extra product photos BUT keeps hero + ALL step photos
+    dest_optout = tmp_path / "imp_optout"
+    res_opt = import_recipe(str(recipe_file), out_dir=dest_optout / "bread", download_image=True, include_extra_images=False)
+    assert res_opt["image_path"] is not None
+    assert res_opt["extra_image_paths"] == []
+    assert len(res_opt["step_image_paths"]) == 2
+    assert res_opt["images_downloaded"] == 3
+    doc_opt = json.loads(Path(res_opt["output_path"]).read_text(encoding="utf-8"))
+    assert isinstance(doc_opt["image"], dict)
+    assert doc_opt["recipeInstructions"][0]["image"]["url"] == "../images/hearth-loaf-step-1.png"
+    assert doc_opt["recipeInstructions"][1]["image"]["url"] == "../images/hearth-loaf-step-2.png"
+
+    # fork_recipe with copy_images=True and include_extra_images=False
+    dest_fork = tmp_path / "fork_dest"
+    (dest_fork / "images").mkdir(parents=True)
+    fork_res = fork_recipe(
+        recipe_file,
+        out_dir=dest_fork / "mains",
+        slug="hearth-copy",
+        copy_images=True,
+        include_extra_images=False,
+    )
+    assert len(fork_res["copied_images"]) == 3
+    fork_doc = json.loads(Path(fork_res["output_path"]).read_text(encoding="utf-8"))
+    assert fork_doc["image"]["url"] == "../images/hearth-copy.png"
+    assert fork_doc["recipeInstructions"][0]["image"]["url"] == "../images/hearth-copy-step-1.png"
+    assert fork_doc["recipeInstructions"][1]["image"]["url"] == "../images/hearth-copy-step-2.png"

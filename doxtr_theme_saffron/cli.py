@@ -252,6 +252,7 @@ def _cmd_recipe_import(args: argparse.Namespace) -> int:
             title=args.title,
             fmt=args.format,
             download_image=bool(args.download_image),
+            include_extra_images=not bool(args.no_extra_images),
             images_dir=Path(args.images_dir).expanduser() if args.images_dir else None,
             with_rst=bool(args.with_rst),
             compute_nutrition=bool(args.compute_nutrition),
@@ -273,6 +274,10 @@ def _cmd_recipe_import(args: argparse.Namespace) -> int:
         print(f"  RST     : {result['rst_path']}")
     if result.get("image_path"):
         print(f"  Image   : {result['image_path']}")
+    if result.get("extra_image_paths"):
+        print(f"  Extras  : {len(result['extra_image_paths'])} additional final-product photo(s)")
+    if result.get("step_image_paths"):
+        print(f"  Steps   : {len(result['step_image_paths'])} instruction step photo(s)")
     print(f"  Parsed  : {result['ingredients_count']} ingredients, {result['steps_count']} steps")
     if result.get("nutrition_computed"):
         print("  Nutr.   : Auto-calculated from ingredients")
@@ -289,6 +294,9 @@ def _cmd_recipe_fork(args: argparse.Namespace) -> int:
             author=args.author,
             servings=args.servings,
             with_rst=bool(args.with_rst),
+            include_extra_images=not bool(args.no_extra_images),
+            copy_images=bool(args.copy_images),
+            images_dir=Path(args.images_dir).expanduser() if args.images_dir else None,
             force=bool(args.force),
         )
     except (FileNotFoundError, FileExistsError, ValueError, RuntimeError) as exc:
@@ -366,7 +374,18 @@ def build_parser() -> argparse.ArgumentParser:
     r_imp.add_argument("--slug", help="Custom output slug / filename stem.")
     r_imp.add_argument("--title", help="Override recipe title.")
     r_imp.add_argument("--format", help="Explicit input format override.")
-    r_imp.add_argument("--download-image", action="store_true", help="Download hero image locally and rewrite image.url.")
+    r_imp.add_argument(
+        "--download-image",
+        "--download-images",
+        dest="download_image",
+        action="store_true",
+        help="Download/copy hero, step, and additional product images locally and rewrite image URLs.",
+    )
+    r_imp.add_argument(
+        "--no-extra-images",
+        action="store_true",
+        help="Skip additional final-product photos (hero and step photos are always transferred).",
+    )
     r_imp.add_argument("--images-dir", help="Target directory for --download-image (default: <out>/../images).")
     r_imp.add_argument("--with-rst", action="store_true", help="Also generate a companion .rst wrapper.")
     r_imp.add_argument("--compute-nutrition", action="store_true", help="Calculate nutrition facts from ingredients.")
@@ -384,6 +403,17 @@ def build_parser() -> argparse.ArgumentParser:
     r_fork.add_argument("--author", help="Override author name.")
     r_fork.add_argument("--servings", help="Override recipe yield/servings.")
     r_fork.add_argument("--with-rst", action="store_true", help="Also generate a companion .rst wrapper.")
+    r_fork.add_argument(
+        "--no-extra-images",
+        action="store_true",
+        help="Skip additional final-product photos (hero and step photos are always kept).",
+    )
+    r_fork.add_argument(
+        "--copy-images",
+        action="store_true",
+        help="Copy referenced local hero, gallery, and step images under the new slug.",
+    )
+    r_fork.add_argument("--images-dir", help="Target directory for --copy-images.")
     r_fork.add_argument("--force", action="store_true", help="Overwrite existing output file(s).")
     r_fork.add_argument("--json", action="store_true", help="Output JSON summary.")
     r_fork.set_defaults(func=_cmd_recipe_fork)

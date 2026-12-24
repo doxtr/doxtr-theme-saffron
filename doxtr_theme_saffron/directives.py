@@ -58,6 +58,10 @@ class recipe_hero_node(nodes.General, nodes.Element):
     """Hero wrapper holding optional real ``nodes.image`` so Sphinx copies assets."""
 
 
+class recipe_gallery_node(nodes.General, nodes.Element):
+    """Gallery wrapper holding additional final-product ``nodes.image`` nodes."""
+
+
 class recipe_ingredients_node(nodes.General, nodes.Element):
     """Structured ingredients group carrying ``ParsedIngredient`` dicts."""
 
@@ -97,6 +101,7 @@ class recipe_timer_node(nodes.Inline, nodes.TextElement):
 ALL_RECIPE_NODES = (
     recipe_card_node,
     recipe_hero_node,
+    recipe_gallery_node,
     recipe_ingredients_node,
     recipe_steps_node,
     recipe_step_node,
@@ -311,6 +316,28 @@ def build_step_inline_nodes(text: str) -> list[nodes.Node]:
     return out
 
 
+def _resolve_image_for_sphinx(
+    env: Any,
+    img_arg: str,
+    source_file: Path | None = None,
+) -> tuple[str, str]:
+    """Return ``(docutils_uri, relfn_from_srcdir)`` and register local assets with Sphinx."""
+    clean_arg = str(img_arg or "").strip()
+    if not clean_arg:
+        return "", ""
+    if clean_arg.startswith(("http://", "https://", "data:")):
+        return clean_arg, ""
+    img_uri = clean_arg
+    if source_file is not None:
+        doc_dir = Path(env.doc2path(env.docname)).parent
+        resolved = (source_file.parent / clean_arg).resolve()
+        if resolved.is_file():
+            img_uri = os.path.relpath(resolved, doc_dir).replace(os.sep, "/")
+    relfn, _absfn = env.relfn2path(img_uri)
+    env.images.add_file(env.docname, relfn)
+    return img_uri, relfn
+
+
 def populate_card_from_schema(
     env: Any,
     card: recipe_card_node,
@@ -319,39 +346,47 @@ def populate_card_from_schema(
     source_file: Path | None = None,
 ) -> tuple[list[str], list[dict[str, str]]]:
     """Populate a ``recipe_card_node`` from a normalized Saffron schema model."""
+    title_str = str(model.get("title") or "")
     image_arg = str(model.get("image") or "").strip()
     image_rel = ""
     if image_arg:
-        if image_arg.startswith(("http://", "https://", "data:")):
-            hero = recipe_hero_node()
-            hero["classes"] = ["saffron-recipe-hero-media"]
-            img_node = nodes.image(
-                uri=image_arg,
-                alt=str(model.get("image_alt") or model.get("title") or ""),
-                classes=["saffron-recipe-hero-img", "no-auto-image-adapt"],
-            )
-            hero += img_node
-            card += hero
-        else:
-            img_uri = image_arg
-            if source_file is not None:
-                doc_dir = Path(env.doc2path(env.docname)).parent
-                resolved = (source_file.parent / image_arg).resolve()
-                if resolved.is_file():
-                    img_uri = os.path.relpath(resolved, doc_dir).replace(os.sep, "/")
-            relfn, _absfn = env.relfn2path(img_uri)
-            image_rel = relfn
-            hero = recipe_hero_node()
-            hero["classes"] = ["saffron-recipe-hero-media"]
-            img_node = nodes.image(
-                uri=img_uri,
-                alt=str(model.get("image_alt") or model.get("title") or ""),
-                classes=["saffron-recipe-hero-img", "no-auto-image-adapt"],
-            )
-            env.images.add_file(env.docname, relfn)
-            hero += img_node
-            card += hero
+        img_uri, image_rel = _resolve_image_for_sphinx(env, image_arg, source_file=source_file)
+        hero = recipe_hero_node()
+        hero["classes"] = ["saffron-recipe-hero-media"]
+        img_node = nodes.image(
+            uri=img_uri,
+            alt=str(model.get("image_alt") or title_str),
+            classes=["saffron-recipe-hero-img", "no-auto-image-adapt"],
+        )
+        hero += img_node
+        card += hero
     card["image"] = image_rel
+
+    # Additional final-product gallery images (image[1:])
+    extra_entries_meta: list[dict[str, str]] = []
+    raw_extras = list(model.get("extra_images") or [])
+    if raw_extras:
+        gallery = recipe_gallery_node()
+        gallery["classes"] = ["saffron-recipe-gallery-wrap"]
+        for ex in raw_extras:
+            ex_arg = str((ex or {}).get("url") or "").strip()
+            if not ex_arg:
+                continue
+            ex_alt = str(ex.get("alt") or title_str).strip()
+            ex_uri, ex_rel = _resolve_image_for_sphinx(env, ex_arg, source_file=source_file)
+            item_box = nodes.container(classes=["saffron-gallery-item"])
+            item_box += nodes.image(
+                uri=ex_uri,
+                alt=ex_alt,
+                classes=["saffron-gallery-img", "no-auto-image-adapt"],
+            )
+            if ex_alt and ex_alt != title_str:
+                item_box += nodes.paragraph(text=ex_alt, classes=["saffron-gallery-caption"])
+            gallery += item_box
+            extra_entries_meta.append({"rel": ex_rel, "url": ex_arg, "alt": ex_alt})
+        if gallery.children:
+            card += gallery
+    card["extra_images"] = extra_entries_meta
 
     ing_items = list(model.get("ingredients") or [])
     if ing_items:
@@ -362,6 +397,8 @@ def populate_card_from_schema(
         card += ing_node
 
     step_strs = list(model.get("steps") or [])
+    raw_step_imgs = list(model.get("step_images") or [])
+    resolved_step_imgs: list[list[dict[str, str]]] = []
     if step_strs:
         steps_node = recipe_steps_node()
         steps_node["classes"] = ["saffron-steps-block"]
@@ -373,8 +410,30 @@ def populate_card_from_schema(
             for inl in build_step_inline_nodes(stext):
                 para += inl
             snode += para
+            per_step_meta: list[dict[str, str]] = []
+            s_imgs = list(raw_step_imgs[idx - 1]) if (idx - 1) < len(raw_step_imgs) else []
+            if s_imgs:
+                media_box = nodes.container(classes=["saffron-step-media"])
+                for si in s_imgs:
+                    si_arg = str((si or {}).get("url") or "").strip()
+                    if not si_arg:
+                        continue
+                    si_alt = str(si.get("alt") or f"Step {idx}").strip()
+                    si_uri, si_rel = _resolve_image_for_sphinx(env, si_arg, source_file=source_file)
+                    media_box += nodes.image(
+                        uri=si_uri,
+                        alt=si_alt,
+                        classes=["saffron-step-img", "no-auto-image-adapt"],
+                    )
+                    if si_alt and si_alt != f"Step {idx}":
+                        media_box += nodes.paragraph(text=si_alt, classes=["saffron-step-caption"])
+                    per_step_meta.append({"rel": si_rel, "url": si_arg, "alt": str(si.get("alt") or "").strip()})
+                if media_box.children:
+                    snode += media_box
+            resolved_step_imgs.append(per_step_meta)
             steps_node += snode
         card += steps_node
+    card["step_images"] = resolved_step_imgs
 
     equip_items = list(model.get("equipment") or [])
     if equip_items:
@@ -440,6 +499,8 @@ def finalize_recipe_card(
     card["schema_format"] = schema_format
     card["jsonld_href"] = jsonld_href
     card["export_jsonld"] = export_jsonld
+    card["kitchen_connect"] = bool(getattr(config, "doxtr_theme_saffron_kitchen_connect", False))
+    card["public_base_url"] = str(getattr(config, "doxtr_theme_saffron_public_base_url", "") or "").strip().rstrip("/")
 
     all_ingredients = _collect_ingredients_from_node(card)
 
@@ -486,7 +547,11 @@ def finalize_recipe_card(
 
     step_texts: list[str] = []
     for snode in card.findall(recipe_step_node):
-        txt = " ".join(snode.astext().split())
+        direct_paras = [ch for ch in snode.children if isinstance(ch, nodes.paragraph)]
+        if direct_paras:
+            txt = " ".join(" ".join(p.astext().split()) for p in direct_paras).strip()
+        else:
+            txt = " ".join(snode.astext().split())
         if txt:
             step_texts.append(txt)
 
@@ -664,6 +729,8 @@ def finalize_recipe_card(
         "temp": card["temp"],
         "image": card["image"],
         "image_alt": card["image_alt"],
+        "extra_images": list(card.get("extra_images") or []),
+        "step_images": list(card.get("step_images") or []),
         "author": card["author"],
         "source": card["source"],
         "date": card["date"],
@@ -702,6 +769,27 @@ def finalize_recipe_card(
             and base_schema["image"].startswith(("http://", "https://"))
             else (f"../../_images/{Path(card['image']).name}" if card["image"] else None)
         ),
+        extra_image_urls=[
+            {
+                "url": f"../../_images/{Path(ex['rel']).name}" if ex.get("rel") else str(ex.get("url") or ""),
+                "alt": str(ex.get("alt") or ""),
+            }
+            for ex in (record.get("extra_images") or [])
+        ]
+        if record.get("extra_images")
+        else None,
+        step_image_urls=[
+            [
+                {
+                    "url": f"../../_images/{Path(si['rel']).name}" if si.get("rel") else str(si.get("url") or ""),
+                    "alt": str(si.get("alt") or ""),
+                }
+                for si in s_list
+            ]
+            for s_list in (record.get("step_images") or [])
+        ]
+        if any(record.get("step_images") or [])
+        else None,
     )
     entries[:] = [e for e in entries if e.get("id") != recipe_id]
     entries.append(record)
@@ -1397,6 +1485,22 @@ def _on_doctree_resolved(app: Any, doctree: Any, docname: str) -> None:
         idx_node["resolved_recipes"] = resolved
 
 
+def _resolve_built_image_url(
+    meta: dict[str, str],
+    builder_images: dict[str, str],
+    *,
+    public_base: str = "",
+    rel_prefix: str = "",
+) -> str:
+    rel = str(meta.get("rel") or "").strip()
+    if rel:
+        dest_name = builder_images.get(rel) or Path(rel).name
+        if public_base:
+            return f"{public_base}/_images/{dest_name}"
+        return f"{rel_prefix}_images/{dest_name}"
+    return str(meta.get("url") or "").strip()
+
+
 def _on_html_page_context_jsonld(
     app: Any,
     pagename: str,
@@ -1423,16 +1527,42 @@ def _on_html_page_context_jsonld(
 
     import json
 
+    builder_images = dict(getattr(builder, "images", None) or {})
+    prefix = "../" * pagename.count("/")
     scripts: list[str] = []
     for rec in page_recipes:
         img_url = None
         if rec.get("image"):
-            prefix = "../" * pagename.count("/")
-            img_url = f"{prefix}_images/{Path(rec['image']).name}"
+            dest_name = builder_images.get(rec["image"]) or Path(rec["image"]).name
+            img_url = f"{prefix}_images/{dest_name}"
+        extra_urls = [
+            {
+                "url": _resolve_built_image_url(ex, builder_images, rel_prefix=prefix),
+                "alt": str(ex.get("alt") or ""),
+            }
+            for ex in (rec.get("extra_images") or [])
+        ] or None
+        raw_step_imgs = rec.get("step_images") or []
+        step_urls = (
+            [
+                [
+                    {
+                        "url": _resolve_built_image_url(si, builder_images, rel_prefix=prefix),
+                        "alt": str(si.get("alt") or ""),
+                    }
+                    for si in s_list
+                ]
+                for s_list in raw_step_imgs
+            ]
+            if any(raw_step_imgs)
+            else None
+        )
         ld = saffron_to_schema_jsonld(
             rec,
             base_schema=rec.get("schema_jsonld"),
             image_url=img_url,
+            extra_image_urls=extra_urls,
+            step_image_urls=step_urls,
         )
         # Safely escape </ to prevent script breakout
         raw_json = json.dumps(ld, ensure_ascii=False).replace("</", r"<\/")
@@ -1444,7 +1574,7 @@ def _on_html_page_context_jsonld(
 
 
 def _on_build_finished_export_jsonld(app: Any, exception: Exception | None) -> None:
-    """Export standalone ``_static/recipes/<recipe-id>.jsonld`` files for HTML builds only."""
+    """Export standalone ``_static/recipes/<recipe-id>.jsonld`` and optional ``api/v1/catalog.json``."""
     if exception is not None:
         return
     builder = getattr(app, "builder", None)
@@ -1455,7 +1585,9 @@ def _on_build_finished_export_jsonld(app: Any, exception: Exception | None) -> N
         return
     if getattr(builder, "format", None) != "html":
         return
-    if not bool(getattr(app.config, "doxtr_theme_saffron_export_jsonld", True)):
+    export_jsonld = bool(getattr(app.config, "doxtr_theme_saffron_export_jsonld", True))
+    export_catalog = bool(getattr(app.config, "doxtr_theme_saffron_export_catalog_api", False))
+    if not export_jsonld and not export_catalog:
         return
 
     recipes = collect_all_recipes(app.env)
@@ -1464,13 +1596,149 @@ def _on_build_finished_export_jsonld(app: Any, exception: Exception | None) -> N
     outdir = getattr(app, "outdir", None)
     if not outdir:
         return
-    target_dir = Path(str(outdir)) / "_static" / "recipes"
-    target_dir.mkdir(parents=True, exist_ok=True)
+    import hashlib
+    from datetime import datetime, timezone
+
+    out_path = Path(str(outdir))
+    public_base = str(getattr(app.config, "doxtr_theme_saffron_public_base_url", "") or "").strip().rstrip("/")
+    builder_images = dict(getattr(builder, "images", None) or {})
+    target_dir = out_path / "_static" / "recipes"
+    if export_jsonld:
+        target_dir.mkdir(parents=True, exist_ok=True)
+
+    catalog_entries: list[dict[str, Any]] = []
     for rec in recipes:
         rid = str(rec.get("id") or _slugify(rec.get("title") or "recipe")).strip()
-        ld = rec.get("schema_jsonld") or saffron_to_schema_jsonld(rec)
-        (target_dir / f"{rid}.jsonld").write_text(
-            json.dumps(ld, ensure_ascii=False, indent=2) + "\n",
+        docname = str(rec.get("docname") or "").strip("/")
+        img_rel = str(rec.get("image") or "")
+        img_name = (builder_images.get(img_rel) or Path(img_rel).name) if img_rel else ""
+        abs_img_url = f"{public_base}/_images/{img_name}" if (public_base and img_name) else (f"_images/{img_name}" if img_name else "")
+        page_url = f"{public_base}/{docname}.html#{rid}" if public_base else f"{docname}.html#{rid}"
+        jsonld_url = f"{public_base}/_static/recipes/{rid}.jsonld" if public_base else f"_static/recipes/{rid}.jsonld"
+
+        extra_meta = list(rec.get("extra_images") or [])
+        resolved_extra_objs = [
+            {
+                "url": _resolve_built_image_url(ex, builder_images, public_base=public_base),
+                "alt": str(ex.get("alt") or ""),
+            }
+            for ex in extra_meta
+        ]
+        resolved_extra_urls = [x["url"] for x in resolved_extra_objs if x["url"]]
+
+        step_meta = list(rec.get("step_images") or [])
+        resolved_step_objs = [
+            [
+                {
+                    "url": _resolve_built_image_url(si, builder_images, public_base=public_base),
+                    "alt": str(si.get("alt") or ""),
+                }
+                for si in s_list
+            ]
+            for s_list in step_meta
+        ]
+        step_images_count = sum(len(lst) for lst in resolved_step_objs)
+
+        raw_ld = rec.get("schema_jsonld") or saffron_to_schema_jsonld(rec)
+        ld = dict(raw_ld)
+        if public_base:
+            ld["url"] = page_url
+        if abs_img_url:
+            title_str = str(rec.get("title") or "")
+            hero_alt = str(rec.get("image_alt") or title_str)
+            if resolved_extra_objs:
+                hero_obj: dict[str, Any] = {"@type": "ImageObject", "url": abs_img_url}
+                if hero_alt and hero_alt != title_str:
+                    hero_obj["caption"] = hero_alt
+                img_arr: list[dict[str, Any]] = [hero_obj]
+                for ex in resolved_extra_objs:
+                    if not ex["url"]:
+                        continue
+                    ex_obj: dict[str, Any] = {"@type": "ImageObject", "url": ex["url"]}
+                    if ex["alt"] and ex["alt"] != title_str:
+                        ex_obj["caption"] = ex["alt"]
+                    img_arr.append(ex_obj)
+                ld["image"] = img_arr
+            elif public_base:
+                existing_img = ld.get("image")
+                if isinstance(existing_img, dict):
+                    img_copy = dict(existing_img)
+                    img_copy.setdefault("@type", "ImageObject")
+                    img_copy["url"] = abs_img_url
+                    ld["image"] = img_copy
+                elif not (isinstance(existing_img, str) and existing_img.startswith(("http://", "https://"))):
+                    ld["image"] = {"@type": "ImageObject", "url": abs_img_url}
+        if isinstance(ld.get("recipeInstructions"), list) and step_images_count:
+            new_inst: list[Any] = []
+            step_idx = 0
+            for inst in ld["recipeInstructions"]:
+                if isinstance(inst, dict) and inst.get("@type") != "HowToTip":
+                    inst_copy = dict(inst)
+                    if step_idx < len(resolved_step_objs) and resolved_step_objs[step_idx]:
+                        s_arr: list[dict[str, Any]] = []
+                        for si in resolved_step_objs[step_idx]:
+                            if not si["url"]:
+                                continue
+                            s_obj: dict[str, Any] = {"@type": "ImageObject", "url": si["url"]}
+                            if si["alt"]:
+                                s_obj["caption"] = si["alt"]
+                            s_arr.append(s_obj)
+                        if len(s_arr) == 1:
+                            inst_copy["image"] = s_arr[0]
+                        elif len(s_arr) > 1:
+                            inst_copy["image"] = s_arr
+                    new_inst.append(inst_copy)
+                    step_idx += 1
+                else:
+                    new_inst.append(inst)
+            ld["recipeInstructions"] = new_inst
+
+        ld_text = json.dumps(ld, ensure_ascii=False, indent=2) + "\n"
+        digest = hashlib.sha256(ld_text.encode("utf-8")).hexdigest()
+        if export_jsonld:
+            (target_dir / f"{rid}.jsonld").write_text(ld_text, encoding="utf-8")
+
+        if export_catalog:
+            catalog_entries.append(
+                {
+                    "id": rid,
+                    "title": str(rec.get("title") or ""),
+                    "subtitle": str(rec.get("subtitle") or ""),
+                    "summary": str(rec.get("summary") or ""),
+                    "course": str(rec.get("course") or ""),
+                    "cuisine": str(rec.get("cuisine") or ""),
+                    "difficulty": str(rec.get("difficulty") or ""),
+                    "diets": list(rec.get("diets") or []),
+                    "tags": list(rec.get("tags") or []),
+                    "base_servings": float(rec.get("base_servings") or 4.0),
+                    "yield_unit": str(rec.get("yield_unit") or "servings"),
+                    "prep_min": rec.get("prep_min"),
+                    "cook_min": rec.get("cook_min"),
+                    "total_min": rec.get("total_min"),
+                    "date_published": str(rec.get("date") or ""),
+                    "ingredient_names": list(rec.get("ingredient_names") or []),
+                    "image_url": abs_img_url,
+                    "extra_image_urls": resolved_extra_urls,
+                    "extra_images_count": len(resolved_extra_urls),
+                    "step_images_count": step_images_count,
+                    "page_url": page_url,
+                    "jsonld_url": jsonld_url,
+                    "sha256": digest,
+                }
+            )
+
+    if export_catalog:
+        api_dir = out_path / "api" / "v1"
+        api_dir.mkdir(parents=True, exist_ok=True)
+        catalog_payload = {
+            "schema_version": 1,
+            "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "base_url": public_base,
+            "count": len(catalog_entries),
+            "recipes": catalog_entries,
+        }
+        (api_dir / "catalog.json").write_text(
+            json.dumps(catalog_payload, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
 
