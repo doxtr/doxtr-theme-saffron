@@ -1964,7 +1964,6 @@ def test_multilingual_i18n_folding_thesaurus_and_overlay(tmp_path: Path) -> None
                 "extensions = ['doxtr_theme_saffron']",
                 "doxtr_theme_saffron_export_catalog_api = True",
                 "doxtr_theme_saffron_translations_dir = 'locales'",
-                "html_theme = 'doxtr_saffron'",
             ]
         ),
         encoding="utf-8",
