@@ -7,24 +7,9 @@ so allergen and ingredient-dislike filtering behave identically everywhere.
 from __future__ import annotations
 
 import re
-import unicodedata
 from typing import Any, Iterable
 
-_FOLD_MAP = str.maketrans(
-    {
-        "ä": "ae",
-        "ö": "oe",
-        "ü": "ue",
-        "ß": "ss",
-        "ø": "o",
-        "æ": "ae",
-        "œ": "oe",
-        "ł": "l",
-        "đ": "d",
-        "ð": "d",
-        "þ": "th",
-    }
-)
+from .i18n import expand_query_term, fold_text
 
 ALLERGEN_CATALOG: tuple[dict[str, Any], ...] = (
     {
@@ -42,6 +27,10 @@ ALLERGEN_CATALOG: tuple[dict[str, Any], ...] = (
             "chestnut", "chestnuts", "maroni", "kastanie",
             "praline", "marzipan", "frangipane", "gianduja",
             "nutella", "amaretti", "nougat",
+            "amande", "amandes", "noix", "noisette", "noisettes", "pistache", "chataigne",
+            "mandorla", "mandorle", "noce", "noci", "nocciola", "nocciole", "pistacchio", "pinoli", "castagna",
+            "almendra", "almendras", "nuez", "nueces", "avellana", "avellanas", "pistacho", "castana",
+            "lewz", "ġewż", "gewz", "gellewz", "ġellewż", "pistacci",
         ),
         "exclusions": (
             "butternut", "nutmeg", "muskatnuss", "doughnut", "donut",
@@ -56,6 +45,7 @@ ALLERGEN_CATALOG: tuple[dict[str, Any], ...] = (
             "peanut", "peanuts", "peanut butter", "peanut oil",
             "erdnuss", "erdnuesse", "erdnussbutter", "erdnussoel",
             "groundnut", "groundnuts", "arachis",
+            "cacahuete", "cacahuetes", "arachide", "arachidi", "cacahuete", "karawett",
         ),
         "exclusions": (),
     },
@@ -73,6 +63,10 @@ ALLERGEN_CATALOG: tuple[dict[str, Any], ...] = (
             "brie", "camembert", "gouda", "emmental", "halloumi",
             "paneer", "gorgonzola", "comte", "manchego", "cream cheese",
             "frischkaese", "condensed milk", "evaporated milk", "lactose",
+            "lait", "beurre", "fromage", "yaourt", "yogourt",
+            "latte", "burro", "panna", "formaggio", "parmigiano", "yogurt",
+            "leche", "mantequilla", "nata", "queso", "yogur",
+            "halib", "ħalib", "butir", "gobon", "ġobon", "krema",
         ),
         "exclusions": (
             "coconut milk", "kokosmilch", "coconut cream", "kokoscreme",
@@ -102,6 +96,10 @@ ALLERGEN_CATALOG: tuple[dict[str, Any], ...] = (
             "blaetterteig", "filo", "phyllo", "flour", "mehl",
             "all-purpose flour", "bread flour", "pastry flour", "cake flour",
             "soy sauce", "sojasauce",
+            "ble", "blé", "farine", "seigle", "epeautre", "orge", "pain", "pates", "pâtes", "semoule", "levain",
+            "grano", "frumento", "farina", "segale", "orzo", "pane", "semola",
+            "trigo", "harina", "centeno", "cebada", "pan", "pasta", "semola",
+            "qamh", "qamħ", "dqiq", "hobz", "ħobż", "ghagin", "għaġin", "smid", "glutina",
         ),
         "exclusions": (
             "gluten-free", "gluten free", "glutenfrei",
@@ -123,6 +121,7 @@ ALLERGEN_CATALOG: tuple[dict[str, Any], ...] = (
             "egg", "eggs", "ei", "eier", "eigelb", "eiweiss",
             "egg yolk", "egg yolks", "egg white", "egg whites",
             "mayonnaise", "mayo", "aioli", "meringue", "baiser",
+            "oeuf", "œuf", "oeufs", "œufs", "uovo", "uova", "huevo", "huevos", "bajda", "bajd",
         ),
         "exclusions": (
             "eggplant", "eggplants", "aubergine", "auberginen",
@@ -136,6 +135,7 @@ ALLERGEN_CATALOG: tuple[dict[str, Any], ...] = (
             "soy", "soya", "soja", "soybean", "soybeans", "sojabohne",
             "soy sauce", "sojasauce", "tamari", "miso", "tofu",
             "tempeh", "edamame", "teriyaki", "soy milk", "sojamilch",
+            "soia", "sauce soja", "salsa di soia", "salsa de soja", "sojja",
         ),
         "exclusions": ("soy-free", "soy free"),
     },
@@ -146,6 +146,7 @@ ALLERGEN_CATALOG: tuple[dict[str, Any], ...] = (
             "sesame", "sesam", "tahini", "tahina", "sesame oil",
             "sesamoel", "gomashio", "gomasio", "halva", "zaatar",
             "za'atar",
+            "sesamo", "sésame", "sésamo", "guljlien", "ġulġlien",
         ),
         "exclusions": ("sesame-free", "sesame free"),
     },
@@ -160,6 +161,10 @@ ALLERGEN_CATALOG: tuple[dict[str, Any], ...] = (
             "haddock", "herring", "hering", "fish sauce", "fischsauce",
             "worcestershire", "dashi", "bonito", "katsuobushi",
             "fish fillet", "fish stock", "fischfond",
+            "poisson", "saumon", "thon", "cabillaud", "anchois",
+            "pesce", "salmone", "tonno", "merluzzo", "acciughe",
+            "pescado", "salmón", "atún", "bacalao", "anchoa",
+            "hut", "ħut", "salamun", "tonn",
         ),
         "exclusions": ("fish-free", "vegan fish sauce"),
     },
@@ -172,6 +177,10 @@ ALLERGEN_CATALOG: tuple[dict[str, Any], ...] = (
             "mussel", "mussels", "muschel", "muscheln", "clam", "clams",
             "oyster", "oysters", "auster", "squid", "calamari", "octopus",
             "langoustine", "crayfish", "shellfish", "oyster sauce",
+            "crevette", "crevettes", "crabe", "homard", "moule", "huitre", "calamar",
+            "gamberi", "gamberetto", "granchio", "aragosta", "cozze", "vongole", "ostriche",
+            "gamba", "gambas", "langostino", "cangrejo", "mejillón", "almeja", "pulpo",
+            "gamblu", "gambli", "qarnit", "krustacji",
         ),
         "exclusions": ("vegan oyster sauce", "mushroom oyster sauce"),
     },
@@ -181,6 +190,7 @@ ALLERGEN_CATALOG: tuple[dict[str, Any], ...] = (
         "keywords": (
             "mustard", "senf", "dijon", "mustard seed", "mustard seeds",
             "senfkorn", "senfkoerner", "senfsaat", "mustard powder",
+            "moutarde", "senape", "mostaza", "mustarda",
         ),
         "exclusions": (),
     },
@@ -191,6 +201,7 @@ ALLERGEN_CATALOG: tuple[dict[str, Any], ...] = (
             "celery", "sellerie", "celeriac", "knollensellerie",
             "stangensellerie", "celery salt", "celery seed",
             "celery stalk", "celery stalks", "celery ribs",
+            "celeri", "céleri", "sedano", "apio", "karfus",
         ),
         "exclusions": (),
     },
@@ -200,13 +211,6 @@ ALLERGEN_KEYS: tuple[str, ...] = tuple(str(item["key"]) for item in ALLERGEN_CAT
 ALLERGEN_LABELS: dict[str, str] = {str(item["key"]): str(item["label"]) for item in ALLERGEN_CATALOG}
 _ALLERGEN_MAP: dict[str, dict[str, Any]] = {str(item["key"]): item for item in ALLERGEN_CATALOG}
 _WORD_BOUNDARY_CACHE: dict[str, re.Pattern[str]] = {}
-
-
-def fold_text(text: str) -> str:
-    """Case-fold text, expand German umlauts/szlig, and strip combining diacritics."""
-    lowered = str(text or "").casefold().translate(_FOLD_MAP)
-    nfkd = unicodedata.normalize("NFKD", lowered)
-    return "".join(ch for ch in nfkd if unicodedata.category(ch) != "Mn").strip()
 
 
 def _phrase_pattern(folded_phrase: str) -> re.Pattern[str]:
@@ -298,15 +302,22 @@ def _food_term_variants(folded_term: str) -> list[str]:
 
 
 def text_matches_excluded_food(haystack: str, food_term: str) -> bool:
-    """Return True if *food_term* appears as a whole word (or simple singular/plural) in *haystack*."""
+    """Return True if *food_term* (or any cross-lingual synonym) appears as a whole word in *haystack*."""
     term_f = fold_text(food_term)
     if not term_f:
         return False
     hay_f = fold_text(haystack)
     if not hay_f:
         return False
-    for variant in _food_term_variants(term_f):
+    candidates: list[str] = []
+    for base_syn in expand_query_term(term_f):
+        for variant in _food_term_variants(base_syn):
+            if variant and variant not in candidates:
+                candidates.append(variant)
+    for variant in candidates:
         if _phrase_pattern(variant).search(hay_f):
+            return True
+        if len(variant) >= 5 and " " not in variant and re.search(rf"(?<![a-z0-9]){re.escape(variant)}", hay_f):
             return True
     return False
 

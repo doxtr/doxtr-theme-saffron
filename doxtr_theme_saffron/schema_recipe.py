@@ -1159,9 +1159,66 @@ def schema_to_saffron_model(
             equipment.append(str(tool).strip())
     nutrition = _extract_nutrition_block(schema_dict)
 
+    in_language = str(ov.get("inLanguage") or schema_dict.get("inLanguage") or "").strip()
+    raw_alt = schema_dict.get("alternateName")
+    alt_names: list[str] = []
+    localized_names: dict[str, str] = {}
+    if isinstance(raw_alt, dict):
+        for lk, lv in raw_alt.items():
+            s = str(lv or "").strip()
+            if s:
+                localized_names[str(lk).strip().lower()] = s
+                if s not in alt_names:
+                    alt_names.append(s)
+    elif isinstance(raw_alt, list):
+        for item in raw_alt:
+            if isinstance(item, dict) and item.get("@value"):
+                s = str(item["@value"]).strip()
+                lk = str(item.get("@language") or "").strip().lower()
+                if lk and s:
+                    localized_names[lk] = s
+                if s and s not in alt_names:
+                    alt_names.append(s)
+            else:
+                s = str(item or "").strip()
+                if s and s not in alt_names:
+                    alt_names.append(s)
+    elif isinstance(raw_alt, str) and raw_alt.strip():
+        alt_names.append(raw_alt.strip())
+
+    raw_trans_prop = props.get("translations")
+    embedded_translations: dict[str, dict[str, Any]] = {}
+    if isinstance(raw_trans_prop, str) and raw_trans_prop.strip().startswith("{"):
+        try:
+            parsed_tr = json.loads(raw_trans_prop)
+            if isinstance(parsed_tr, dict):
+                embedded_translations = {
+                    str(k).strip().lower(): v for k, v in parsed_tr.items() if isinstance(v, dict)
+                }
+        except Exception:
+            pass
+    elif isinstance(raw_trans_prop, dict):
+        embedded_translations = {
+            str(k).strip().lower(): v for k, v in raw_trans_prop.items() if isinstance(v, dict)
+        }
+    elif isinstance(schema_dict.get("translations"), dict):
+        embedded_translations = {
+            str(k).strip().lower(): v for k, v in schema_dict["translations"].items() if isinstance(v, dict)
+        }
+    for lk, tr in embedded_translations.items():
+        ln = str(tr.get("localizedName") or tr.get("name") or "").strip()
+        if ln:
+            localized_names.setdefault(lk, ln)
+            if ln not in alt_names:
+                alt_names.append(ln)
+
     return {
         "id": recipe_id,
         "title": title,
+        "in_language": in_language,
+        "alternate_names": alt_names,
+        "localized_names": localized_names,
+        "translations": embedded_translations,
         "subtitle": subtitle,
         "summary": summary,
         "servings_raw": servings_raw,
@@ -1243,6 +1300,15 @@ def saffron_to_schema_jsonld(
     if record.get("id"):
         ld["identifier"] = str(record["id"])
     ld["name"] = str(record.get("title") or ld.get("name") or "")
+    if record.get("in_language"):
+        ld["inLanguage"] = str(record["in_language"])
+    alt_list: list[str] = []
+    for cand in list(_as_list(ld.get("alternateName"))) + list(record.get("alternate_names") or []):
+        s = str(cand or "").strip() if not isinstance(cand, dict) else str(cand.get("@value") or "").strip()
+        if s and s != ld["name"] and s not in alt_list:
+            alt_list.append(s)
+    if alt_list:
+        ld["alternateName"] = alt_list
 
     if record.get("summary"):
         ld["description"] = str(record["summary"])
@@ -1422,6 +1488,8 @@ def saffron_to_schema_jsonld(
         prop_map["nutritionSource"] = str(nutr_profile["nutrition_source"])
     if groups_ordered and "ingredientGroups" not in prop_map:
         prop_map["ingredientGroups"] = groups_ordered
+    if isinstance(record.get("translations"), dict) and record["translations"]:
+        prop_map["translations"] = record["translations"]
     if prop_map:
         ld["additionalProperty"] = [
             {

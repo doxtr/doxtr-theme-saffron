@@ -580,15 +580,15 @@ def parse_duration_minutes(raw: str | int | float | None) -> int | None:
     total = 0.0
     matched = False
     for m in re.finditer(
-        r"(\d+(?:[.,]\d+)?)\s*(d|days?|tage?|h|hr|hrs|hours?|std\.?|stunden?|m|min|mins|minutes?|minuten?|s|sec|secs|seconds?|sek\.?|sekunden?)",
+        r"(\d+(?:[.,]\d+)?)\s*(d|days?|tage?|jours?|giorni|giorno|d[ií]as?|ġurnata|jiem|h|hr|hrs|hours?|std\.?|stunden?|heures?|ore|ora|horas?|siegħa|sigħat|m|min\.?|mins|minutes?|minuten?|minuti|minuto|minutos?|minuta|s|sec\.?|secs|seconds?|sek\.?|sekunden?|secondes?|secondi|secondo|segundos?|sekondi|sekonda)",
         low,
     ):
         num = float(m.group(1).replace(",", "."))
         unit = m.group(2)
         matched = True
-        if unit.startswith(("d", "tag")):
+        if unit.startswith(("d", "tag", "jour", "giorn", "ġurn", "gurn", "jiem")):
             total += num * 1440
-        elif unit.startswith(("h", "std", "stund")):
+        elif unit.startswith(("h", "std", "stund", "heur", "or", "siegħ", "siegh", "sigħ", "sigh")):
             total += num * 60
         elif unit.startswith(("s", "sek")):
             total += num / 60.0
@@ -609,15 +609,15 @@ def parse_duration_seconds(raw: str | None) -> int | None:
     total = 0.0
     matched = False
     for m in re.finditer(
-        r"(\d+(?:[.,]\d+)?)\s*(d|days?|tage?|h|hr|hrs|hours?|std\.?|stunden?|m|min|mins|minutes?|minuten?|s|sec|secs|seconds?|sek\.?|sekunden?)",
+        r"(\d+(?:[.,]\d+)?)\s*(d|days?|tage?|jours?|giorni|giorno|d[ií]as?|ġurnata|jiem|h|hr|hrs|hours?|std\.?|stunden?|heures?|ore|ora|horas?|siegħa|sigħat|m|min\.?|mins|minutes?|minuten?|minuti|minuto|minutos?|minuta|s|sec\.?|secs|seconds?|sek\.?|sekunden?|secondes?|secondi|secondo|segundos?|sekondi|sekonda)",
         text,
     ):
         num = float(m.group(1).replace(",", "."))
         unit = m.group(2)
         matched = True
-        if unit.startswith(("d", "tag")):
+        if unit.startswith(("d", "tag", "jour", "giorn", "ġurn", "gurn", "jiem")):
             total += num * 86400
-        elif unit.startswith(("h", "std", "stund")):
+        elif unit.startswith(("h", "std", "stund", "heur", "or", "siegħ", "siegh", "sigħ", "sigh")):
             total += num * 3600
         elif unit.startswith(("s", "sek")):
             total += num

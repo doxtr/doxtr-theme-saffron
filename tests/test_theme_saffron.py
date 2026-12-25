@@ -1899,3 +1899,156 @@ def test_allergen_detection_food_exclusions_and_catalog_metadata(tmp_path: Path)
     assert entry["nutrition_summary"]["has_nutrition"] is True
     assert entry["nutrition_summary"]["per_serving"]["calories"] == 320.0
     assert entry["nutrition_summary"]["per_serving"].get("fiberContent", 0) > 0
+
+
+def test_multilingual_i18n_folding_thesaurus_and_overlay(tmp_path: Path) -> None:
+    from doxtr_theme_saffron.allergens import detect_allergens, text_matches_excluded_food
+    from doxtr_theme_saffron.i18n import (
+        SUPPORTED_LANGUAGES,
+        fold_strip,
+        fold_text,
+        get_ui_catalog,
+        query_matches_haystack,
+        t,
+    )
+    from doxtr_theme_saffron.quantities import parse_duration_seconds
+
+    assert SUPPORTED_LANGUAGES == ("en", "de", "fr", "it", "es", "mt")
+    assert fold_strip("Ħobż tal-Malti") == "hobz tal malti"
+    assert fold_text("Ħobż tal-Malti") == "hobz tal malti"
+
+    # Cross-lingual search matching
+    assert query_matches_haystack("Brot", "Country Sourdough Bread")
+    assert query_matches_haystack("bread", "Baslerbrot")
+    assert query_matches_haystack("Brot", "Ħobż tal-Malti")
+    assert query_matches_haystack("hobz tal malti", "Ħobż tal-Malti")
+    assert query_matches_haystack("maltese bread", "Ħobż tal-Malti")
+    assert query_matches_haystack("pain", "Pane rustico")
+    assert query_matches_haystack("ħobż", "Country Sourdough Loaf")
+
+    # Cross-lingual allergen & food exclusion matching
+    assert "gluten" in detect_allergens(["500 g dqiq tal-qamħ"])
+    assert "dairy" in detect_allergens(["200 ml ħalib"])
+    assert "nuts" in detect_allergens(["100 g lewż"])
+    assert text_matches_excluded_food("100 g sliced almonds", "Mandeln")
+    assert text_matches_excluded_food("100 g amandes effilées", "almond")
+    assert text_matches_excluded_food("50 g lewż", "almonds")
+
+    # Localized timer parsing
+    assert parse_duration_seconds("20 Minuten") == 1200
+    assert parse_duration_seconds("1 siegħa") == 3600
+    assert parse_duration_seconds("15 minuti") == 900
+    assert parse_duration_seconds("2 heures") == 7200
+
+    # All 6 UI catalogs expose translated nav.recipes & allergen keys
+    assert t("en", "nav.recipes") == "Recipes"
+    assert t("de", "nav.recipes") == "Rezepte"
+    assert t("fr", "nav.recipes") == "Recettes"
+    assert t("it", "nav.recipes") == "Ricette"
+    assert t("es", "nav.recipes") == "Recetas"
+    assert t("mt", "nav.recipes") == "Riċetti"
+    for code in SUPPORTED_LANGUAGES:
+        cat = get_ui_catalog(code)
+        assert cat["allergens"]["nuts"]
+        assert cat["meal_slots"]["breakfast"]
+
+    # Sidecar translation overlay preserves original name + canonical nutrition
+    src = tmp_path / "src_i18n"
+    (src / "bread").mkdir(parents=True)
+    (src / "locales" / "de" / "recipes").mkdir(parents=True)
+    (src / "conf.py").write_text(
+        "\n".join(
+            [
+                "project = 'i18n Test'",
+                "language = 'de'",
+                "extensions = ['doxtr_theme_saffron']",
+                "doxtr_theme_saffron_export_catalog_api = True",
+                "doxtr_theme_saffron_translations_dir = 'locales'",
+                "html_theme = 'doxtr_saffron'",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text(
+        "Test\n====\n\n.. recipe-index::\n\n.. toctree::\n   :glob:\n\n   bread/*\n",
+        encoding="utf-8",
+    )
+    (src / "bread" / "hobz-tal-malti.jsonld").write_text(
+        json.dumps(
+            {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "identifier": "hobz-tal-malti",
+                "inLanguage": "en",
+                "name": "Ħobż tal-Malti",
+                "alternateName": ["Maltese Sourdough Bread"],
+                "description": "Traditional crusty Maltese sourdough hearth bread.",
+                "recipeYield": "2 loaves",
+                "recipeCategory": "Bread & Baking",
+                "recipeCuisine": "Maltese",
+                "recipeIngredient": ["500 g bread flour", "350 ml water", "10 g fine sea salt"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "Bake for 40 min."}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (src / "locales" / "de" / "recipes" / "hobz-tal-malti.json").write_text(
+        json.dumps(
+            {
+                "localizedName": "Maltesisches Sauerteigbrot",
+                "description": "Traditionelles knuspriges maltesisches Sauerteigbrot.",
+                "recipeYield": "2 Laibe",
+                "recipeCategory": "Brot & Backen",
+                "recipeCuisine": "Maltesisch",
+                "recipeIngredient": ["500 g Weizenbrotmehl", "350 ml Wasser", "10 g feines Meersalz"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "40 Minuten backen."}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    out = tmp_path / "html_de"
+    Sphinx(src, src, out, tmp_path / "dt_de", buildername="html").build(force_all=True)
+
+    page = (out / "bread" / "hobz-tal-malti.html").read_text(encoding="utf-8")
+    assert "Ħobż tal-Malti" in page
+    assert "Maltesisches Sauerteigbrot" in page
+    assert "Zutaten" in page
+    assert "Zubereitung" in page
+    assert "Weizenbrotmehl" in page
+    assert "40 Minuten" in page
+    assert "data-saffron-timer" in page
+    assert "Enthält:" in page
+
+    idx_html = (out / "index.html").read_text(encoding="utf-8")
+    assert "Alle Kategorien" in idx_html
+    assert "Ohne Schalenfrüchte" in idx_html
+    assert "Maltesisches Sauerteigbrot" in idx_html
+
+    cat = json.loads((out / "api" / "v1" / "catalog.json").read_text(encoding="utf-8"))
+    rec = cat["recipes"][0]
+    assert rec["title"] == "Ħobż tal-Malti"
+    assert rec["localized_name"] == "Maltesisches Sauerteigbrot"
+    assert "Maltese Sourdough Bread" in rec["alternate_names"]
+    assert "Maltesisches Sauerteigbrot" in rec["alternate_names"]
+    assert "brot" in rec["search_terms"]
+    assert "bread" in rec["search_terms"]
+    assert rec["nutrition_summary"]["has_nutrition"] is True
+
+    # Regression: non-bread words ("panna", "ruspante", "brodo", "brodu") must never fire "bread"
+    from doxtr_theme_saffron.i18n import derive_concept_terms, query_matches_haystack
+    from doxtr_theme_saffron.allergens import text_matches_excluded_food
+
+    non_bread_concepts = derive_concept_terms("100 ml panna fresca 1 l brodo vegetale 1 l brodu tal haxix ruspante")
+    assert "brot" not in non_bread_concepts
+    assert "bread" not in non_bread_concepts
+    assert not query_matches_haystack("Brot", "100 ml panna fresca 1 l brodo vegetale")
+    soupe_concepts = derive_concept_terms("2 c. à soupe câpres hachées")
+    assert "soup" not in soupe_concepts
+    assert "broth" not in soupe_concepts
+    assert not query_matches_haystack("Brot", "1 l vegetable broth")
+    assert not query_matches_haystack("Brot", "Hildabrötchen")
+    assert query_matches_haystack("Brot", "Baslerbrot")
+    assert query_matches_haystack("bread", "Baslerbrot")
+    assert text_matches_excluded_food("30 g geröstete Mandelstifte", "Mandeln")
+    assert text_matches_excluded_food("40 g Mandelmehl", "Mandeln")
+    assert not text_matches_excluded_food("1 kg butternut squash", "nuts")

@@ -14,6 +14,14 @@ from sphinx.util import logging
 from sphinx.util.docutils import SphinxRole
 
 from .allergens import detect_allergens
+from .i18n import (
+    apply_recipe_translation,
+    build_recipe_search_terms,
+    collect_translation_file_paths,
+    load_all_recipe_translations,
+    normalize_lang,
+    t as i18n_t,
+)
 from .nutrition_db import (
     DEFAULT_DB_PATH,
     DEFAULT_NUTRITION_FIELDS,
@@ -262,8 +270,13 @@ _SCHEMA_FILE_EXTS = frozenset(
 )
 
 _STEP_TIMER_PAT = (
-    r"\b\d+(?:[.,]\d+)?\s*(?:days?|d|hours?|hrs?|hr|h|minutes?|mins?|min|seconds?|secs?|sec)"
-    r"(?:\s+\d+(?:[.,]\d+)?\s*(?:hours?|hrs?|hr|h|minutes?|mins?|min|seconds?|secs?|sec))*\b"
+    r"\b\d+(?:[.,]\d+)?\s*(?:days?|d|tage?|jours?|giorni|giorno|d[ií]as?|ġurnata|jiem|"
+    r"hours?|hrs?|hr|h|stunden?|std\.?|heures?|ore|ora|horas?|siegħa|sigħat|"
+    r"minutes?|mins?|min\.?|minuten?|minuti|minuto|minutos?|minuta|"
+    r"seconds?|secs?|sec\.?|sekunden?|sek\.?|secondes?|secondi|secondo|segundos?|sekondi|sekonda)"
+    r"(?:\s+\d+(?:[.,]\d+)?\s*(?:hours?|hrs?|hr|h|stunden?|std\.?|heures?|ore|ora|horas?|siegħa|sigħat|"
+    r"minutes?|mins?|min\.?|minuten?|minuti|minuto|minutos?|minuta|"
+    r"seconds?|secs?|sec\.?|sekunden?|sek\.?|secondes?|secondi|secondo|segundos?|sekondi|sekonda))*\b"
 )
 _STEP_QTY_PAT = (
     r"\b(?:\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|\d+(?:[.,]\d+)?|[\u00bc-\u00be\u2150-\u215e])"
@@ -584,9 +597,11 @@ def finalize_recipe_card(
     card["public_base_url"] = str(getattr(config, "doxtr_theme_saffron_public_base_url", "") or "").strip().rstrip("/")
 
     all_ingredients = _collect_ingredients_from_node(card)
+    nutr_ingredients = list(card.get("canonical_ingredients") or all_ingredients)
+    active_lang = normalize_lang(card.get("lang") or getattr(config, "language", None))
 
     est_weight_g = 0.0
-    for ing in all_ingredients:
+    for ing in nutr_ingredients:
         qty = ing.get("quantity") or {}
         if not ing.get("scalable") or qty.get("value") is None:
             continue
@@ -710,7 +725,7 @@ def finalize_recipe_card(
             )
             engine = _get_nutrition_engine(env)
             auto_profile = compute_recipe_nutrition_from_ingredients(
-                all_ingredients,
+                nutr_ingredients,
                 base_servings=base_servings,
                 yield_unit=yield_unit,
                 engine=engine,
@@ -785,7 +800,11 @@ def finalize_recipe_card(
 
     store = _ensure_recipe_store(env)
     entries = store.setdefault(env.docname, [])
-    detected_allergens = detect_allergens(all_ingredients)
+    detected_allergens = detect_allergens(nutr_ingredients)
+    if nutr_ingredients is not all_ingredients:
+        for a in detect_allergens(all_ingredients):
+            if a not in detected_allergens:
+                detected_allergens.append(a)
     nutrition_summary = _build_nutrition_summary(
         primary_nutrition_profile,
         base_schema,
@@ -793,10 +812,38 @@ def finalize_recipe_card(
         yield_unit=yield_unit,
         fallback_profile=auto_profile,
     )
+    translations_map = dict(card.get("translations") or {})
+    alternate_names = list(card.get("alternate_names") or [])
+    localized_names = dict(card.get("localized_names") or {})
+    localized_name = str(card.get("localized_name") or "")
+    in_language = str(card.get("in_language") or "")
+    search_terms = list(card.get("search_terms") or [])
+    if not search_terms:
+        search_terms = build_recipe_search_terms(
+            title=title,
+            alternate_names=alternate_names,
+            localized_names=localized_names,
+            tags=list(card["tags"]),
+            ingredients=nutr_ingredients,
+            cuisine=str(card["cuisine"] or ""),
+            course=str(card["course"] or ""),
+            translations=translations_map,
+        )
     record: dict[str, Any] = {
         "id": recipe_id,
         "docname": env.docname,
         "title": title,
+        "in_language": in_language,
+        "lang": active_lang,
+        "localized_name": localized_name,
+        "localized_names": localized_names,
+        "alternate_names": alternate_names,
+        "search_terms": search_terms,
+        "translations": translations_map,
+        "has_translation": bool(card.get("has_translation")),
+        "course_key": str(card.get("course_key") or card["course"] or "").strip().lower(),
+        "difficulty_key": str(card.get("difficulty_key") or card["difficulty"] or "").strip().lower(),
+        "season_key": str(card.get("season_key") or card["season"] or "").strip().lower(),
         "subtitle": card["subtitle"],
         "summary": card["summary"],
         "base_servings": base_servings,
@@ -911,11 +958,64 @@ def build_recipe_card_from_schema(
         overrides=overrides or {},
         default_author=str(getattr(config, "author", "") or ""),
     )
+    canonical_ingredients = [dict(i) for i in (model.get("ingredients") or [])]
+    active_lang = normalize_lang(getattr(config, "language", None))
+    srcdir = Path(str(getattr(env, "srcdir", ".") or "."))
+    trans_dir_cfg = str(getattr(config, "doxtr_theme_saffron_translations_dir", "locales") or "locales").strip()
+    trans_root = srcdir / trans_dir_cfg if trans_dir_cfg else None
+    if trans_root is not None:
+        for tpath in collect_translation_file_paths(model["id"], trans_root):
+            env.note_dependency(str(tpath))
+    disk_translations = load_all_recipe_translations(model["id"], trans_root)
+    translations_map: dict[str, dict[str, Any]] = dict(model.get("translations") or {})
+    translations_map.update(disk_translations)
+
+    localized_names: dict[str, str] = dict(model.get("localized_names") or {})
+    alternate_names: list[str] = list(model.get("alternate_names") or [])
+    for lcode, tr in translations_map.items():
+        ln = str(tr.get("localizedName") or tr.get("name") or "").strip()
+        if ln:
+            localized_names[lcode] = ln
+            if ln != model["title"] and ln not in alternate_names:
+                alternate_names.append(ln)
+    # Apply sidecar overlay for active build language while keeping canonical title & nutrition intact
+    active_trans = translations_map.get(active_lang)
+    display_model = apply_recipe_translation(model, active_trans, active_lang)
+    display_model["in_language"] = str(model.get("in_language") or "en")
+    display_model["alternate_names"] = alternate_names
+    display_model["localized_names"] = localized_names
+    display_model["translations"] = translations_map
+    combined_tags = list(display_model.get("tags") or [])
+    for tt in display_model.get("translated_tags") or []:
+        if tt not in combined_tags:
+            combined_tags.append(tt)
+    display_model["search_terms"] = build_recipe_search_terms(
+        title=str(model.get("title") or ""),
+        alternate_names=alternate_names,
+        localized_names=localized_names,
+        tags=combined_tags,
+        ingredients=canonical_ingredients,
+        cuisine=str(model.get("cuisine") or ""),
+        course=str(model.get("course") or ""),
+        translations=translations_map,
+    )
+
     card = recipe_card_node()
-    card["ids"] = [model["id"]]
+    card["ids"] = [display_model["id"]]
     card["classes"] = ["saffron-recipe", *extra_classes]
     for key in (
         "title",
+        "localized_name",
+        "localized_names",
+        "alternate_names",
+        "search_terms",
+        "translations",
+        "in_language",
+        "lang",
+        "has_translation",
+        "course_key",
+        "difficulty_key",
+        "season_key",
         "subtitle",
         "summary",
         "base_servings",
@@ -942,17 +1042,18 @@ def build_recipe_card_from_schema(
         "rating",
         "image_alt",
     ):
-        card[key] = model[key]
-    card["recipe_id"] = model["id"]
-    card["nutrition_mode"] = str(model.get("nutrition_mode") or "")
-    card["cooked_weight"] = str(model.get("cooked_weight") or "")
+        card[key] = display_model.get(key)
+    card["canonical_ingredients"] = canonical_ingredients
+    card["recipe_id"] = display_model["id"]
+    card["nutrition_mode"] = str(display_model.get("nutrition_mode") or "")
+    card["cooked_weight"] = str(display_model.get("cooked_weight") or "")
     card["unit_system"] = unit_system
     card["decimal_sep"] = decimal_sep
     card["smart_units"] = smart_units
     card["docname"] = env.docname
 
     equip_items, note_items = populate_card_from_schema(
-        env, card, model, source_file=source_file
+        env, card, display_model, source_file=source_file
     )
     finalize_recipe_card(
         env,
@@ -963,7 +1064,7 @@ def build_recipe_card_from_schema(
         notes_override=note_items,
         lineno=lineno,
     )
-    return card, model
+    return card, display_model
 
 
 class RecipeDirective(Directive):
@@ -1734,6 +1835,32 @@ def _on_build_finished_export_jsonld(app: Any, exception: Exception | None) -> N
 
         raw_ld = rec.get("schema_jsonld") or saffron_to_schema_jsonld(rec)
         ld = dict(raw_ld)
+        if rec.get("in_language"):
+            ld["inLanguage"] = str(rec["in_language"])
+        if rec.get("alternate_names"):
+            merged_alt: list[str] = []
+            raw_existing = ld.get("alternateName")
+            if isinstance(raw_existing, list):
+                merged_alt.extend(str(x) for x in raw_existing if x)
+            elif isinstance(raw_existing, str) and raw_existing.strip():
+                merged_alt.append(raw_existing.strip())
+            for x in rec["alternate_names"]:
+                sx = str(x or "").strip()
+                if sx and sx != str(ld.get("name") or "") and sx not in merged_alt:
+                    merged_alt.append(sx)
+            if merged_alt:
+                ld["alternateName"] = merged_alt
+        if isinstance(rec.get("translations"), dict) and rec["translations"]:
+            props_list = list(ld.get("additionalProperty") or [])
+            props_list = [p for p in props_list if not (isinstance(p, dict) and p.get("name") == "translations")]
+            props_list.append(
+                {
+                    "@type": "PropertyValue",
+                    "name": "translations",
+                    "value": json.dumps(rec["translations"], ensure_ascii=False),
+                }
+            )
+            ld["additionalProperty"] = props_list
         if public_base:
             ld["url"] = page_url
         if abs_img_url:
@@ -1796,11 +1923,19 @@ def _on_build_finished_export_jsonld(app: Any, exception: Exception | None) -> N
                 {
                     "id": rid,
                     "title": str(rec.get("title") or ""),
+                    "in_language": str(rec.get("in_language") or "en"),
+                    "localized_name": str(rec.get("localized_name") or ""),
+                    "localized_names": dict(rec.get("localized_names") or {}),
+                    "alternate_names": list(rec.get("alternate_names") or []),
+                    "search_terms": list(rec.get("search_terms") or []),
+                    "translations": dict(rec.get("translations") or {}),
                     "subtitle": str(rec.get("subtitle") or ""),
                     "summary": str(rec.get("summary") or ""),
                     "course": str(rec.get("course") or ""),
+                    "course_key": str(rec.get("course_key") or rec.get("course") or "").lower(),
                     "cuisine": str(rec.get("cuisine") or ""),
                     "difficulty": str(rec.get("difficulty") or ""),
+                    "difficulty_key": str(rec.get("difficulty_key") or rec.get("difficulty") or "").lower(),
                     "diets": list(rec.get("diets") or []),
                     "allergens": list(rec.get("allergens") or []),
                     "tags": list(rec.get("tags") or []),
