@@ -44,7 +44,7 @@ from .schema_recipe import (
     split_category_path,
 )
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = PACKAGE_DIR / "assets"
@@ -674,6 +674,11 @@ def setup(app: Any) -> dict[str, Any]:
     add_config_value_if_missing(app, "doxtr_theme_saffron_part_bg_enabled", True, "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_part_bg_light", "", "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_part_bg_dark", "", "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_part_bg_map", {}, "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_hero_darken", 0.30, "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_cover_bg_enabled", True, "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_cover_bg_light", "", "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_cover_bg_dark", "", "env")
 
     app.add_source_suffix(".jsonld", "saffron-recipe")
     app.add_source_parser(JsonLdRecipeParser)

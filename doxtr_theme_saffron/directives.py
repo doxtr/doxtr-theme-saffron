@@ -109,6 +109,18 @@ class recipe_timer_node(nodes.Inline, nodes.TextElement):
     """Interactive kitchen timer pill role (``:timer:`25 min```)."""
 
 
+class recipe_pdf_spread_node(nodes.General, nodes.Element):
+    """Two-column side-by-side cookbook spread wrapper (LaTeX PDF only)."""
+
+
+class recipe_pdf_col_break_node(nodes.General, nodes.Element):
+    """Column switch marker inside ``recipe_pdf_spread_node`` (LaTeX PDF only)."""
+
+
+class recipe_latex_hook_node(nodes.General, nodes.Element):
+    """Raw LaTeX layout hook emitted ahead of recipe sections/chapters."""
+
+
 ALL_RECIPE_NODES = (
     recipe_card_node,
     recipe_hero_node,
@@ -122,6 +134,9 @@ ALL_RECIPE_NODES = (
     recipe_index_node,
     recipe_qty_node,
     recipe_timer_node,
+    recipe_pdf_spread_node,
+    recipe_pdf_col_break_node,
+    recipe_latex_hook_node,
 )
 
 

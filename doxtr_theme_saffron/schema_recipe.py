@@ -204,6 +204,7 @@ CANONICAL_CATEGORY_TREE: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "Regional & Traditional Breads",
             "Rolls & Flatbreads",
             "Sweet & Enriched Bakes",
+            "Cookies & Biscuits",
             "Savory Bakes & Quiches",
         ),
     ),

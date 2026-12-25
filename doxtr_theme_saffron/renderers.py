@@ -13,11 +13,14 @@ from __future__ import annotations
 
 import html as _html
 import json as _json
+from pathlib import Path
 import re
 from typing import Any
 
 from docutils import nodes
+from sphinx import addnodes
 from sphinx.transforms.post_transforms import SphinxPostTransform
+from sphinx.writers.latex import LaTeXTranslator
 
 from .allergens import ALLERGEN_CATALOG, ALLERGEN_LABELS
 from .i18n import (
@@ -40,8 +43,11 @@ from .directives import (
     recipe_hero_node,
     recipe_index_node,
     recipe_ingredients_node,
+    recipe_latex_hook_node,
     recipe_note_node,
     recipe_nutrition_node,
+    recipe_pdf_col_break_node,
+    recipe_pdf_spread_node,
     recipe_qty_node,
     recipe_step_node,
     recipe_steps_node,
@@ -1436,6 +1442,26 @@ def html_depart_recipe_timer_node(self: Any, node: recipe_timer_node) -> None:
 # ---------------------------------------------------------------------------
 # LaTeX / LuaLaTeX PDF Visitors
 # ---------------------------------------------------------------------------
+def _resolve_latex_hero_filename(translator: Any, node: recipe_card_node) -> str:
+    hero_img = next(
+        (img for h in node.findall(recipe_hero_node) for img in h.findall(nodes.image)),
+        None,
+    )
+    if hero_img is None:
+        return ""
+    raw_uri = str(hero_img.get("uri") or "").strip()
+    if not raw_uri:
+        return ""
+    builder_images = getattr(getattr(translator, "builder", None), "images", None) or {}
+    mapped = str(builder_images.get(raw_uri, raw_uri) or "").strip()
+    if not mapped or "://" in mapped:
+        return ""
+    p = Path(mapped)
+    if "." in p.stem:
+        return f"{{{p.with_suffix('').as_posix()}}}{p.suffix}"
+    return p.as_posix()
+
+
 def latex_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
     lang = _translator_lang(self, node)
     title_raw = str(node.get("title") or "")
@@ -1447,14 +1473,16 @@ def latex_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
     courses = _node_courses(node)
     kicker = _esc_latex(" · ".join(p for p in (*courses, node.get("cuisine") or "", node.get("season") or "") if p))
     rid = re.sub(r"[^a-zA-Z0-9_-]", "-", str(node.get("recipe_id") or "recipe"))
+    hero_file = _resolve_latex_hero_filename(self, node)
     self.body.append(f"\n\\begin{{saffronRecipeCard}}{{{title}}}{{{kicker}}}\n")
     self.body.append(f"\\label{{recipe:{rid}}}\n")
+    if hero_file:
+        self.body.append(f"\\saffronRecipeHeroImage{{{hero_file}}}\n")
     if show_loc_name:
         self.body.append(f"\\saffronRecipeLocalizedName{{{_esc_latex(localized_raw)}}}\n")
     if subtitle:
         self.body.append(f"\\saffronRecipeSubtitle{{{subtitle}}}\n")
-    if summary:
-        self.body.append(f"\\saffronRecipeSummary{{{summary}}}\n")
+    self.body.append("\\saffronRenderRecipeHero\n")
 
     meta_pairs: list[str] = []
     if node.get("servings_raw"):
@@ -1481,6 +1509,8 @@ def latex_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
             + " ".join(f"\\saffronBadge{{{_esc_latex(translate_enum_value(lang, 'diets', d))}}}" for d in diets)
             + "}\n"
         )
+    if summary:
+        self.body.append(f"\\saffronRecipeSummary{{{summary}}}\n")
 
 
 def latex_depart_recipe_card_node(self: Any, node: recipe_card_node) -> None:
@@ -1490,19 +1520,47 @@ def latex_depart_recipe_card_node(self: Any, node: recipe_card_node) -> None:
 
 
 def latex_visit_recipe_hero_node(self: Any, node: recipe_hero_node) -> None:
-    self.body.append("\n\\begin{center}\n")
+    raise nodes.SkipNode
 
 
 def latex_depart_recipe_hero_node(self: Any, node: recipe_hero_node) -> None:
-    self.body.append("\\end{center}\n")
+    pass
 
 
 def latex_visit_recipe_gallery_node(self: Any, node: recipe_gallery_node) -> None:
-    self.body.append("\n\\begin{center}\n")
+    self.body.append("\n\\begin{saffronGallery}\n")
 
 
 def latex_depart_recipe_gallery_node(self: Any, node: recipe_gallery_node) -> None:
-    self.body.append("\\end{center}\n")
+    self.body.append("\\end{saffronGallery}\n")
+
+
+def latex_visit_recipe_pdf_spread_node(self: Any, node: recipe_pdf_spread_node) -> None:
+    self.body.append("\n\\begin{saffronRecipeSpread}\n")
+
+
+def latex_depart_recipe_pdf_spread_node(self: Any, node: recipe_pdf_spread_node) -> None:
+    self.body.append("\\end{saffronRecipeSpread}\n")
+
+
+def latex_visit_recipe_pdf_col_break_node(self: Any, node: recipe_pdf_col_break_node) -> None:
+    self.body.append("\\saffronSpreadSwitch\n")
+    raise nodes.SkipNode
+
+
+def latex_depart_recipe_pdf_col_break_node(self: Any, node: recipe_pdf_col_break_node) -> None:
+    pass
+
+
+def latex_visit_recipe_latex_hook_node(self: Any, node: recipe_latex_hook_node) -> None:
+    raw = str(node.get("latex") or "")
+    if raw:
+        self.body.append(raw)
+    raise nodes.SkipNode
+
+
+def latex_depart_recipe_latex_hook_node(self: Any, node: recipe_latex_hook_node) -> None:
+    pass
 
 
 def latex_visit_recipe_ingredients_node(self: Any, node: recipe_ingredients_node) -> None:
@@ -1979,6 +2037,136 @@ def _build_portable_recipe_children(card: recipe_card_node) -> list[nodes.Node]:
     return children
 
 
+_LATEX_TRIVIAL_TYPES = (nodes.title, nodes.target, addnodes.index, nodes.comment)
+
+
+def _latex_significant_children(container: nodes.Element) -> list[nodes.Node]:
+    out: list[nodes.Node] = []
+    for ch in container.children:
+        if isinstance(ch, _LATEX_TRIVIAL_TYPES):
+            continue
+        if isinstance(ch, (addnodes.start_of_file, nodes.compound)):
+            out.extend(_latex_significant_children(ch))
+            continue
+        out.append(ch)
+    return out
+
+
+def _latex_starts_with_recipe_card(sec: nodes.Element) -> bool:
+    sig = _latex_significant_children(sec)
+    return bool(sig and isinstance(sig[0], recipe_card_node))
+
+
+class _SaffronLaTeXTranslator(LaTeXTranslator):
+    """Emit Saffron hero/chapter/part-subtitle hooks on the assembled LaTeX doctree."""
+
+    def visit_section(self, node: nodes.Element) -> None:
+        if not self.this_is_the_title:
+            next_level = self.sectionlevel + 1
+            sec_cmd = (
+                self.sectionnames[next_level]
+                if 0 <= next_level < len(self.sectionnames)
+                else self.sectionnames[-1]
+            )
+            if sec_cmd in ("chapter", "section") and _latex_starts_with_recipe_card(node):
+                self.body.append("\n\\saffronPrepareRecipeSection\n")
+            elif sec_cmd == "part":
+                raw_doc = str(node.get("docname") or "").strip()
+                raw_key = raw_doc.split("/", 1)[0].strip() if raw_doc else ""
+                if not raw_key or raw_key == "index":
+                    title_el = next((t for t in node.children if isinstance(t, nodes.title)), None)
+                    raw_key = title_el.astext().strip() if title_el is not None else ""
+                part_key = re.sub(r"[^a-z0-9]+", "-", fold_text(raw_key)).strip("-")
+                if part_key:
+                    self.body.append(f"\n\\saffronSetPartBgKey{{{part_key}}}\n")
+                sig = _latex_significant_children(node)
+                child_sections = [ch for ch in sig if isinstance(ch, nodes.section)]
+                non_section = [ch for ch in sig if not isinstance(ch, nodes.section)]
+                if (
+                    child_sections
+                    and len(non_section) == 1
+                    and isinstance(non_section[0], nodes.paragraph)
+                ):
+                    intro_txt = " ".join(non_section[0].astext().split()).strip()
+                    if intro_txt and len(intro_txt) <= 260:
+                        self.body.append(f"\n\\saffronSetPartSubtitle{{{_esc_latex(intro_txt)}}}\n")
+                        skip = getattr(self, "_saffron_skip_nodes", None)
+                        if skip is None:
+                            skip = set()
+                            self._saffron_skip_nodes = skip
+                        skip.add(id(non_section[0]))
+            elif sec_cmd == "chapter":
+                sig = _latex_significant_children(node)
+                child_sections = [ch for ch in sig if isinstance(ch, nodes.section)]
+                non_section = [ch for ch in sig if not isinstance(ch, nodes.section)]
+                if (
+                    child_sections
+                    and not non_section
+                    and _latex_starts_with_recipe_card(child_sections[0])
+                ):
+                    self.body.append("\n\\saffronPrepareRecipeChapter\n")
+        super().visit_section(node)
+
+    def visit_paragraph(self, node: nodes.Element) -> None:
+        if id(node) in getattr(self, "_saffron_skip_nodes", ()):
+            raise nodes.SkipNode
+        super().visit_paragraph(node)
+
+
+class RecipeLatexLayoutPostTransform(SphinxPostTransform):
+    """Group ingredients + equipment beside instructions in a two-column LaTeX spread."""
+
+    default_priority = 450
+    builders = ("latex",)
+
+    def run(self, **kwargs: Any) -> None:
+        for card in list(self.document.findall(recipe_card_node)):
+            if any(isinstance(ch, recipe_pdf_spread_node) for ch in card.children):
+                continue
+            heroes: list[nodes.Node] = []
+            ing_nodes: list[nodes.Node] = []
+            equip_nodes: list[nodes.Node] = []
+            step_nodes: list[nodes.Node] = []
+            notes: list[nodes.Node] = []
+            galleries: list[nodes.Node] = []
+            nutrs: list[nodes.Node] = []
+            others: list[nodes.Node] = []
+            for ch in list(card.children):
+                if isinstance(ch, recipe_hero_node):
+                    heroes.append(ch)
+                elif isinstance(ch, recipe_ingredients_node):
+                    ing_nodes.append(ch)
+                elif isinstance(ch, recipe_equipment_node):
+                    equip_nodes.append(ch)
+                elif isinstance(ch, recipe_steps_node):
+                    step_nodes.append(ch)
+                elif isinstance(ch, recipe_note_node):
+                    notes.append(ch)
+                elif isinstance(ch, recipe_gallery_node):
+                    galleries.append(ch)
+                elif isinstance(ch, recipe_nutrition_node):
+                    nutrs.append(ch)
+                else:
+                    others.append(ch)
+            if not (ing_nodes and step_nodes):
+                continue
+            for ch in list(card.children):
+                card.remove(ch)
+            for h in heroes:
+                card += h
+            spread = recipe_pdf_spread_node()
+            for n in ing_nodes:
+                spread += n
+            for n in equip_nodes:
+                spread += n
+            spread += recipe_pdf_col_break_node()
+            for n in step_nodes:
+                spread += n
+            card += spread
+            for n in (*notes, *galleries, *nutrs, *others):
+                card += n
+
+
 class RecipePortablePostTransform(SphinxPostTransform):
     """Flatten recipe AST to standard docutils for Hugo, AsciiDoc, and Docx builders."""
 
@@ -2051,6 +2239,13 @@ class RecipeConfluencePostTransform(SphinxPostTransform):
 # ---------------------------------------------------------------------------
 _FALLBACK_LATEX_PREAMBLE = r"""
 %% Saffron Recipe Fallback Macros (active when doxtr-pdf-layout-saffron is absent)
+\providecommand{\saffronPrepareRecipeSection}{}
+\providecommand{\saffronPrepareRecipeChapter}{}
+\providecommand{\saffronSetPartBgKey}[1]{}
+\providecommand{\saffronSetPartSubtitle}[1]{}
+\providecommand{\saffronRecipeHeroImage}[1]{}
+\providecommand{\saffronRenderRecipeHero}{}
+\providecommand{\saffronSpreadSwitch}{\par\smallskip}
 \providecommand{\saffronRecipeLocalizedName}[1]{{\itshape #1\par\smallskip}}
 \providecommand{\saffronRecipeSubtitle}[1]{{\itshape #1\par\medskip}}
 \providecommand{\saffronRecipeSummary}[1]{{#1\par\medskip}}
@@ -2069,6 +2264,12 @@ _FALLBACK_LATEX_PREAMBLE = r"""
 \makeatletter
 \@ifundefined{saffronRecipeCard}{%
   \newenvironment{saffronRecipeCard}[2]{\par\medskip\noindent\textbf{\large #1}\ifx&#2&\else\ \textit{(#2)}\fi\par\smallskip}{\par\medskip}%
+}{}
+\@ifundefined{saffronRecipeSpread}{%
+  \newenvironment{saffronRecipeSpread}{}{}
+}{}
+\@ifundefined{saffronGallery}{%
+  \newenvironment{saffronGallery}{\par\begin{center}}{\end{center}\par}
 }{}
 \@ifundefined{saffronIngredientsBox}{%
   \newenvironment{saffronIngredientsBox}[1]{\par\smallskip\noindent\textbf{#1}\par}{\par\smallskip}%
@@ -2168,6 +2369,24 @@ def register_saffron_node_visitors(app: Any) -> None:
             (latex_visit_recipe_timer_node, latex_depart_recipe_timer_node),
             (_text_visit_inline, _noop),
         ),
+        (
+            recipe_pdf_spread_node,
+            (_noop, _noop),
+            (latex_visit_recipe_pdf_spread_node, latex_depart_recipe_pdf_spread_node),
+            (_noop, _noop),
+        ),
+        (
+            recipe_pdf_col_break_node,
+            (_noop, _noop),
+            (latex_visit_recipe_pdf_col_break_node, latex_depart_recipe_pdf_col_break_node),
+            (_noop, _noop),
+        ),
+        (
+            recipe_latex_hook_node,
+            (_noop, _noop),
+            (latex_visit_recipe_latex_hook_node, latex_depart_recipe_latex_hook_node),
+            (_noop, _noop),
+        ),
     ]
     for cls, html_pair, latex_pair, text_pair in specs:
         app.add_node(
@@ -2181,6 +2400,8 @@ def register_saffron_node_visitors(app: Any) -> None:
 
 
 def register_saffron_transforms(app: Any) -> None:
+    app.set_translator("latex", _SaffronLaTeXTranslator, override=True)
+    app.add_post_transform(RecipeLatexLayoutPostTransform)
     app.add_post_transform(RecipePortablePostTransform)
     app.add_post_transform(RecipeConfluencePostTransform)
     app.connect("config-inited", _on_config_inited_fallback_latex, priority=970)
