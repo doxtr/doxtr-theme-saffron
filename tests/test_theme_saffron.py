@@ -2051,3 +2051,26 @@ def test_multilingual_i18n_folding_thesaurus_and_overlay(tmp_path: Path) -> None
     assert text_matches_excluded_food("30 g geröstete Mandelstifte", "Mandeln")
     assert text_matches_excluded_food("40 g Mandelmehl", "Mandeln")
     assert not text_matches_excluded_food("1 kg butternut squash", "nuts")
+
+    # All 6 catalogs provide downloads.* and pdf.* keys
+    for code in SUPPORTED_LANGUAGES:
+        cat = get_ui_catalog(code)
+        assert cat["nav"]["downloads"]
+        assert cat["tools"]["downloads_title"]
+        assert cat["downloads"]["page_title"]
+        assert cat["downloads"]["pdf_light"]
+        assert cat["downloads"]["pdf_dark"]
+        assert cat["downloads"]["epub"]
+        assert cat["pdf"]["edition"]
+        assert cat["pdf"]["directory_title"]
+
+    # Localized LaTeX output preserves original title + renders localized name & labels
+    latex_de_out = tmp_path / "latex_de"
+    Sphinx(src, src, latex_de_out, tmp_path / "dt_latex_de", buildername="latex").build(force_all=True)
+    tex_de = next(latex_de_out.glob("*.tex")).read_text(encoding="utf-8")
+    assert "Ħobż tal-Malti" in tex_de
+    assert r"\saffronRecipeLocalizedName{Maltesisches Sauerteigbrot}" in tex_de
+    assert r"\begin{saffronIngredientsBox}{Zutaten}" in tex_de
+    assert r"\begin{saffronSteps}{Zubereitung}" in tex_de
+    assert r"\saffronMetaItem{Menge}" in tex_de
+    assert r"\textbf{Rezept}" in tex_de

@@ -10,6 +10,7 @@
     "more": "Más",
     "tools": "Herramientas",
     "menu_board": "Tablero de menú",
+    "downloads": "Descargas",
     "search_recipes": "Buscar recetas...",
     "open_search": "Abrir búsqueda de recetas",
     "search_title": "Buscar recetas ({shortcut})",
@@ -55,7 +56,10 @@
     "board_title": "Tablero de menú",
     "board_desc": "Vista completa y pantalla",
     "board_drawer": "Resumen del plan y menú",
-    "kitchen_drawer": "Mi Cocina y favoritos"
+    "kitchen_drawer": "Mi Cocina y favoritos",
+    "downloads_title": "Descargas (PDF y ePub)",
+    "downloads_desc": "Recetarios sin conexión por idioma y categoría",
+    "downloads_drawer": "Descargar recetarios (PDF y ePub)"
   },
   "recipe": {
     "yield": "Raciones",
@@ -363,5 +367,38 @@
     "disconnect": "Desconectar",
     "favorites_heading": "Favoritos y valoraciones guardados en el navegador",
     "no_favorites": "Aún no hay favoritos guardados en este navegador."
+  },
+  "downloads": {
+    "page_title": "Descargas — Recetarios PDF y ePub",
+    "heading": "Descargas del recetario",
+    "subtitle": "Descarga ediciones sin conexión en PDF (modo claro y oscuro) y ePub3 de toda la base de datos o por categoría.",
+    "language_filter": "Idioma",
+    "category_filter": "Categoría",
+    "all_recipes_title": "Base de recetas completa",
+    "all_recipes_desc": "Todas las recetas organizadas por categoría con portadillas ilustradas, tablas nutricionales e índice clicable.",
+    "categories_heading": "Por categoría",
+    "category_filter_all": "Todas las categorías",
+    "pdf_light": "PDF (Claro)",
+    "pdf_dark": "PDF (Oscuro)",
+    "epub": "ePub",
+    "recipes_count": "{count} recetas",
+    "download_btn": "Descargar",
+    "empty_state": "Aún no hay recetarios compilados para esta selección.",
+    "loading": "Cargando ediciones disponibles…",
+    "light_hint": "Pergamino claro listo para imprimir",
+    "dark_hint": "Modo oscuro de bajo brillo",
+    "epub_hint": "Edición adaptable para e-readers",
+    "edition_label": "Edición",
+    "kitchen_note": "¿Usas tu propia instancia de OpenRecipe Kitchen? Abre la página de Descargas en Kitchen para compilar tus recetarios PDF y ePub con doxtr/reactor."
+  },
+  "pdf": {
+    "edition": "Edición",
+    "recipe_col": "Receta",
+    "course_col": "Categoría",
+    "time_col": "Tiempo",
+    "page_col": "Página",
+    "directory_title": "Índice de recetas",
+    "no_recipes": "No se encontraron recetas.",
+    "auto_calculated_from": "Calculado automáticamente a partir de los ingredientes"
   }
 }

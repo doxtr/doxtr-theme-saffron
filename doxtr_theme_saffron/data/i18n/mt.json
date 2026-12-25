@@ -10,6 +10,7 @@
     "more": "Aktar",
     "tools": "Għodod",
     "menu_board": "Bord tal-Menù",
+    "downloads": "Tniżżil",
     "search_recipes": "Fittex riċetti...",
     "open_search": "Iftaħ it-tfittxija tar-riċetti",
     "search_title": "Fittex riċetti ({shortcut})",
@@ -55,7 +56,10 @@
     "board_title": "Bord tal-Menù",
     "board_desc": "Ħarsa sħiħa għal skrin",
     "board_drawer": "Ħarsa ġenerali tal-Pjan u Bord tal-Menù",
-    "kitchen_drawer": "Il-Kċina Tiegħi u Favoriti"
+    "kitchen_drawer": "Il-Kċina Tiegħi u Favoriti",
+    "downloads_title": "Tniżżil (PDF u ePub)",
+    "downloads_desc": "Kotba offline skont il-lingwa u l-kategorija",
+    "downloads_drawer": "Tniżżil tal-Kotba (PDF u ePub)"
   },
   "recipe": {
     "yield": "Porzjonijiet",
@@ -363,5 +367,38 @@
     "disconnect": "Aqta' l-konnessjoni",
     "favorites_heading": "Favoriti u stima ssejvjati fil-browser",
     "no_favorites": "Għad m'hemmx favoriti ssejvjati f'dan il-browser."
+  },
+  "downloads": {
+    "page_title": "Tniżżil — Kotba PDF u ePub",
+    "heading": "Tniżżil tal-ktieb tar-riċetti",
+    "subtitle": "Niżżel edizzjonijiet offline f'format PDF (ċar u skur) u ePub3 għad-database kollha jew għal kwalunkwe kategorija.",
+    "language_filter": "Lingwa",
+    "category_filter": "Kategorija",
+    "all_recipes_title": "Database Sħiħa tar-Riċetti",
+    "all_recipes_desc": "Ir-riċetti kollha organizzati skont il-kategorija b'paġni diviżorji illustrati, tabelli nutrittivi u werrej klikkjabbli.",
+    "categories_heading": "Skont il-kategorija",
+    "category_filter_all": "Il-kategoriji kollha",
+    "pdf_light": "PDF (Ċar)",
+    "pdf_dark": "PDF (Skur)",
+    "epub": "ePub",
+    "recipes_count": "{count} riċetti",
+    "download_btn": "Niżżel",
+    "empty_state": "Għad m'hemm l-ebda ktieb ikkumpilat għal din l-għażla.",
+    "loading": "Qed jitgħabbew l-edizzjonijiet disponibbli…",
+    "light_hint": "Parċmina ċara tajba għall-istampar",
+    "dark_hint": "Mod skur għal qari komdu",
+    "epub_hint": "Edizzjoni adattabbli għall-e-reader",
+    "edition_label": "Edizzjoni",
+    "kitchen_note": "Qed tuża l-istanza tiegħek ta' OpenRecipe Kitchen? Iftaħ il-paġna tat-Tniżżil f'Kitchen biex tikkumpila kotba PDF u ePub mill-librerija tiegħek b'doxtr/reactor."
+  },
+  "pdf": {
+    "edition": "Edizzjoni",
+    "recipe_col": "Riċetta",
+    "course_col": "Kategorija",
+    "time_col": "Ħin",
+    "page_col": "Paġna",
+    "directory_title": "Werrej tar-Riċetti",
+    "no_recipes": "Ma nstabu l-ebda riċetti.",
+    "auto_calculated_from": "Ikkalkulat awtomatikament mill-ingredjenti"
   }
 }

@@ -10,6 +10,7 @@
     "more": "More",
     "tools": "Tools",
     "menu_board": "Menu Board",
+    "downloads": "Downloads",
     "search_recipes": "Search recipes...",
     "open_search": "Open recipe search",
     "search_title": "Search recipes ({shortcut})",
@@ -55,7 +56,10 @@
     "board_title": "Menu Board",
     "board_desc": "Full-page & display overview",
     "board_drawer": "Meal Plan Overview & Menu Board",
-    "kitchen_drawer": "My Kitchen & Favorites"
+    "kitchen_drawer": "My Kitchen & Favorites",
+    "downloads_title": "Downloads (PDF & ePub)",
+    "downloads_desc": "Offline cookbooks by language & category",
+    "downloads_drawer": "Cookbook Downloads (PDF & ePub)"
   },
   "recipe": {
     "yield": "Yield",
@@ -363,5 +367,38 @@
     "disconnect": "Disconnect",
     "favorites_heading": "Browser-Saved Favorites & Ratings",
     "no_favorites": "No favorites saved in this browser yet."
+  },
+  "downloads": {
+    "page_title": "Downloads — PDF & ePub Cookbooks",
+    "heading": "Cookbook Downloads",
+    "subtitle": "Download compiled offline PDF (light & dark mode) and ePub3 editions for the full database or any individual category.",
+    "language_filter": "Language",
+    "category_filter": "Category",
+    "all_recipes_title": "Complete Recipe Database",
+    "all_recipes_desc": "Every recipe organized by category with custom section dividers, nutritional tables, and clickable table of contents.",
+    "categories_heading": "By Category",
+    "category_filter_all": "All Categories",
+    "pdf_light": "PDF (Light)",
+    "pdf_dark": "PDF (Dark)",
+    "epub": "ePub",
+    "recipes_count": "{count} recipes",
+    "download_btn": "Download",
+    "empty_state": "No compiled cookbooks are available for this selection yet.",
+    "loading": "Loading available cookbook editions…",
+    "light_hint": "Print-friendly warm parchment",
+    "dark_hint": "Low-glare cast-iron dark mode",
+    "epub_hint": "Reflowable e-reader edition",
+    "edition_label": "Edition",
+    "kitchen_note": "Running your own OpenRecipe Kitchen instance? Open the Downloads page in Kitchen to compile custom PDF & ePub cookbooks from your personal library with doxtr/reactor."
+  },
+  "pdf": {
+    "edition": "Edition",
+    "recipe_col": "Recipe",
+    "course_col": "Course",
+    "time_col": "Time",
+    "page_col": "Page",
+    "directory_title": "Recipe Directory",
+    "no_recipes": "No recipes found.",
+    "auto_calculated_from": "Auto-calculated from ingredients"
   }
 }

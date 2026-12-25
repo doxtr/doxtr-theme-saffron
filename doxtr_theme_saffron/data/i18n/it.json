@@ -10,6 +10,7 @@
     "more": "Altro",
     "tools": "Strumenti",
     "menu_board": "Menu del giorno",
+    "downloads": "Download",
     "search_recipes": "Cerca ricette...",
     "open_search": "Apri ricerca ricette",
     "search_title": "Cerca ricette ({shortcut})",
@@ -55,7 +56,10 @@
     "board_title": "Menu del giorno",
     "board_desc": "Panoramica a schermo intero",
     "board_drawer": "Panoramica piano & Menu",
-    "kitchen_drawer": "La mia Cucina & Preferiti"
+    "kitchen_drawer": "La mia Cucina & Preferiti",
+    "downloads_title": "Download (PDF ed ePub)",
+    "downloads_desc": "Ricettari offline per lingua e categoria",
+    "downloads_drawer": "Download ricettari (PDF ed ePub)"
   },
   "recipe": {
     "yield": "Resa",
@@ -363,5 +367,38 @@
     "disconnect": "Disconnetti",
     "favorites_heading": "Preferiti e valutazioni salvati nel browser",
     "no_favorites": "Nessun preferito salvato in questo browser."
+  },
+  "downloads": {
+    "page_title": "Download — Ricettari PDF ed ePub",
+    "heading": "Download ricettari",
+    "subtitle": "Scarica le edizioni offline in PDF (modalità chiara e scura) ed ePub3 per l'intero database o per singola categoria.",
+    "language_filter": "Lingua",
+    "category_filter": "Categoria",
+    "all_recipes_title": "Database completo delle ricette",
+    "all_recipes_desc": "Tutte le ricette organizzate per categoria con divisori illustrati, tabelle nutrizionali e indice cliccabile.",
+    "categories_heading": "Per categoria",
+    "category_filter_all": "Tutte le categorie",
+    "pdf_light": "PDF (Chiaro)",
+    "pdf_dark": "PDF (Scuro)",
+    "epub": "ePub",
+    "recipes_count": "{count} ricette",
+    "download_btn": "Scarica",
+    "empty_state": "Nessun ricettario compilato è ancora disponibile per questa selezione.",
+    "loading": "Caricamento delle edizioni disponibili…",
+    "light_hint": "Pergamena chiara adatta alla stampa",
+    "dark_hint": "Modalità scura riposante",
+    "epub_hint": "Edizione fluida per e-reader",
+    "edition_label": "Edizione",
+    "kitchen_note": "Usi la tua istanza OpenRecipe Kitchen? Apri la pagina Download in Kitchen per compilare ricettari PDF ed ePub personalizzati con doxtr/reactor."
+  },
+  "pdf": {
+    "edition": "Edizione",
+    "recipe_col": "Ricetta",
+    "course_col": "Categoria",
+    "time_col": "Tempo",
+    "page_col": "Pagina",
+    "directory_title": "Indice delle ricette",
+    "no_recipes": "Nessuna ricetta trovata.",
+    "auto_calculated_from": "Calcolato automaticamente dagli ingredienti"
   }
 }

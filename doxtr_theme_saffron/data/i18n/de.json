@@ -10,6 +10,7 @@
     "more": "Mehr",
     "tools": "Werkzeuge",
     "menu_board": "Speiseplan",
+    "downloads": "Downloads",
     "search_recipes": "Rezepte suchen...",
     "open_search": "Rezeptsuche öffnen",
     "search_title": "Rezepte suchen ({shortcut})",
@@ -55,7 +56,10 @@
     "board_title": "Speiseplan",
     "board_desc": "Vollbild- & Display-Übersicht",
     "board_drawer": "Essensplan-Übersicht & Speiseplan",
-    "kitchen_drawer": "Meine Küche & Favoriten"
+    "kitchen_drawer": "Meine Küche & Favoriten",
+    "downloads_title": "Downloads (PDF & ePub)",
+    "downloads_desc": "Offline-Kochbücher nach Sprache & Kategorie",
+    "downloads_drawer": "Kochbuch-Downloads (PDF & ePub)"
   },
   "recipe": {
     "yield": "Menge",
@@ -363,5 +367,38 @@
     "disconnect": "Trennen",
     "favorites_heading": "Im Browser gespeicherte Favoriten & Bewertungen",
     "no_favorites": "Noch keine Favoriten in diesem Browser gespeichert."
+  },
+  "downloads": {
+    "page_title": "Downloads — PDF- & ePub-Kochbücher",
+    "heading": "Kochbuch-Downloads",
+    "subtitle": "Lade fertige Offline-Ausgaben als PDF (hell & dunkel) und ePub3 für die gesamte Datenbank oder einzelne Kategorien herunter.",
+    "language_filter": "Sprache",
+    "category_filter": "Kategorie",
+    "all_recipes_title": "Vollständige Rezeptdatenbank",
+    "all_recipes_desc": "Alle Rezepte nach Kategorien gegliedert mit gestalteten Trennseiten, Nährwerttabellen und anklickbarem Inhaltsverzeichnis.",
+    "categories_heading": "Nach Kategorie",
+    "category_filter_all": "Alle Kategorien",
+    "pdf_light": "PDF (Hell)",
+    "pdf_dark": "PDF (Dunkel)",
+    "epub": "ePub",
+    "recipes_count": "{count} Rezepte",
+    "download_btn": "Herunterladen",
+    "empty_state": "Für diese Auswahl sind noch keine fertigen Kochbücher verfügbar.",
+    "loading": "Verfügbare Kochbuch-Ausgaben werden geladen…",
+    "light_hint": "Druckfreundliches Pergamentdesign",
+    "dark_hint": "Blendfreier Dunkelmodus",
+    "epub_hint": "Flexibles E-Reader-Format",
+    "edition_label": "Ausgabe",
+    "kitchen_note": "Du betreibst deine eigene OpenRecipe-Kitchen-Instanz? Auf der Downloads-Seite in Kitchen kannst du eigene PDF- & ePub-Kochbücher mit doxtr/reactor erstellen."
+  },
+  "pdf": {
+    "edition": "Ausgabe",
+    "recipe_col": "Rezept",
+    "course_col": "Kategorie",
+    "time_col": "Zeit",
+    "page_col": "Seite",
+    "directory_title": "Rezeptverzeichnis",
+    "no_recipes": "Keine Rezepte gefunden.",
+    "auto_calculated_from": "Automatisch aus den Zutaten berechnet"
   }
 }

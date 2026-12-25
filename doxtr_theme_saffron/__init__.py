@@ -40,7 +40,7 @@ from .schema_recipe import (
     serialize_schema_rdf,
 )
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = PACKAGE_DIR / "assets"
@@ -665,6 +665,11 @@ def setup(app: Any) -> dict[str, Any]:
     add_config_value_if_missing(app, "doxtr_theme_saffron_translations_dir", "locales", "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_languages", [], "env")
     add_config_value_if_missing(app, "doxtr_theme_saffron_language_url_pattern", "../{lang}/{pagename}.html", "html")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_downloads_enabled", False, "html")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_downloads_manifest", "_static/doxtr-downloads-manifest.js", "html")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_part_bg_enabled", True, "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_part_bg_light", "", "env")
+    add_config_value_if_missing(app, "doxtr_theme_saffron_part_bg_dark", "", "env")
 
     app.add_source_suffix(".jsonld", "saffron-recipe")
     app.add_source_parser(JsonLdRecipeParser)

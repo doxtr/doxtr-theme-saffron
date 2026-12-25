@@ -1254,13 +1254,19 @@ def html_depart_recipe_timer_node(self: Any, node: recipe_timer_node) -> None:
 # LaTeX / LuaLaTeX PDF Visitors
 # ---------------------------------------------------------------------------
 def latex_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
-    title = _esc_latex(node.get("title") or "")
+    lang = _translator_lang(self, node)
+    title_raw = str(node.get("title") or "")
+    localized_raw = str(node.get("localized_name") or "").strip()
+    show_loc_name = bool(localized_raw and fold_text(localized_raw) != fold_text(title_raw))
+    title = _esc_latex(title_raw)
     subtitle = _esc_latex(node.get("subtitle") or "")
     summary = _esc_latex(node.get("summary") or "")
     kicker = _esc_latex(" · ".join(p for p in (node.get("course") or "", node.get("cuisine") or "", node.get("season") or "") if p))
     rid = re.sub(r"[^a-zA-Z0-9_-]", "-", str(node.get("recipe_id") or "recipe"))
     self.body.append(f"\n\\begin{{saffronRecipeCard}}{{{title}}}{{{kicker}}}\n")
     self.body.append(f"\\label{{recipe:{rid}}}\n")
+    if show_loc_name:
+        self.body.append(f"\\saffronRecipeLocalizedName{{{_esc_latex(localized_raw)}}}\n")
     if subtitle:
         self.body.append(f"\\saffronRecipeSubtitle{{{subtitle}}}\n")
     if summary:
@@ -1268,18 +1274,19 @@ def latex_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
 
     meta_pairs: list[str] = []
     if node.get("servings_raw"):
-        meta_pairs.append(f"\\saffronMetaItem{{Yield}}{{{_esc_latex(node['servings_raw'])}}}")
+        meta_pairs.append(f"\\saffronMetaItem{{{_esc_latex(i18n_t(lang, 'recipe.yield'))}}}{{{_esc_latex(node['servings_raw'])}}}")
     if node.get("prep_raw"):
-        meta_pairs.append(f"\\saffronMetaItem{{Prep}}{{{_esc_latex(node['prep_raw'])}}}")
+        meta_pairs.append(f"\\saffronMetaItem{{{_esc_latex(i18n_t(lang, 'recipe.prep'))}}}{{{_esc_latex(node['prep_raw'])}}}")
     if node.get("cook_raw"):
-        meta_pairs.append(f"\\saffronMetaItem{{Cook}}{{{_esc_latex(node['cook_raw'])}}}")
+        meta_pairs.append(f"\\saffronMetaItem{{{_esc_latex(i18n_t(lang, 'recipe.cook'))}}}{{{_esc_latex(node['cook_raw'])}}}")
     if node.get("total_raw"):
-        meta_pairs.append(f"\\saffronMetaItem{{Total}}{{{_esc_latex(node['total_raw'])}}}")
+        meta_pairs.append(f"\\saffronMetaItem{{{_esc_latex(i18n_t(lang, 'recipe.total'))}}}{{{_esc_latex(node['total_raw'])}}}")
     if node.get("difficulty"):
-        meta_pairs.append(f"\\saffronMetaItem{{Level}}{{{_esc_latex(node['difficulty'])}}}")
+        diff_lbl = translate_enum_value(lang, "difficulties", str(node["difficulty"]))
+        meta_pairs.append(f"\\saffronMetaItem{{{_esc_latex(i18n_t(lang, 'recipe.level'))}}}{{{_esc_latex(diff_lbl)}}}")
     temp = node.get("temp")
     if temp:
-        meta_pairs.append(f"\\saffronMetaItem{{Oven}}{{{temp['c']}\\textdegree C / {temp['f']}\\textdegree F}}")
+        meta_pairs.append(f"\\saffronMetaItem{{{_esc_latex(i18n_t(lang, 'recipe.oven'))}}}{{{temp['c']}\\textdegree C / {temp['f']}\\textdegree F}}")
     if meta_pairs:
         self.body.append("\\saffronRecipeMeta{" + " ".join(meta_pairs) + "}\n")
 
@@ -1287,7 +1294,7 @@ def latex_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
     if diets:
         self.body.append(
             "\\saffronRecipeBadges{"
-            + " ".join(f"\\saffronBadge{{{_esc_latex(d)}}}" for d in diets)
+            + " ".join(f"\\saffronBadge{{{_esc_latex(translate_enum_value(lang, 'diets', d))}}}" for d in diets)
             + "}\n"
         )
 
@@ -1315,9 +1322,11 @@ def latex_depart_recipe_gallery_node(self: Any, node: recipe_gallery_node) -> No
 
 
 def latex_visit_recipe_ingredients_node(self: Any, node: recipe_ingredients_node) -> None:
+    lang = _translator_lang(self, node)
     items = list(node.get("items") or [])
     block_title = str(node.get("group") or "")
-    self.body.append("\n\\begin{saffronIngredientsBox}{Ingredients}\n")
+    ing_heading = _esc_latex(i18n_t(lang, "recipe.ingredients"))
+    self.body.append(f"\n\\begin{{saffronIngredientsBox}}{{{ing_heading}}}\n")
     last_group = None
     for ing in items:
         grp = str(ing.get("group") or block_title or "")
@@ -1337,7 +1346,9 @@ def latex_depart_recipe_ingredients_node(self: Any, node: recipe_ingredients_nod
 
 
 def latex_visit_recipe_steps_node(self: Any, node: recipe_steps_node) -> None:
-    title = _esc_latex(node.get("title") or "Instructions")
+    lang = _translator_lang(self, node)
+    raw_t = str(node.get("title") or "").strip()
+    title = _esc_latex(raw_t if (raw_t and raw_t != "Instructions") else i18n_t(lang, "recipe.instructions"))
     self.body.append(f"\n\\begin{{saffronSteps}}{{{title}}}\n")
 
 
@@ -1355,7 +1366,9 @@ def latex_depart_recipe_step_node(self: Any, node: recipe_step_node) -> None:
 
 
 def latex_visit_recipe_equipment_node(self: Any, node: recipe_equipment_node) -> None:
-    title = _esc_latex(node.get("title") or "Equipment")
+    lang = _translator_lang(self, node)
+    raw_t = str(node.get("title") or "").strip()
+    title = _esc_latex(raw_t if (raw_t and raw_t != "Equipment") else i18n_t(lang, "recipe.equipment"))
     items = ", ".join(_esc_latex(it) for it in node.get("items") or [])
     self.body.append(f"\n\\saffronEquipmentList{{{title}}}{{{items}}}\n")
     raise nodes.SkipNode
@@ -1366,8 +1379,11 @@ def latex_depart_recipe_equipment_node(self: Any, node: recipe_equipment_node) -
 
 
 def latex_visit_recipe_nutrition_node(self: Any, node: recipe_nutrition_node) -> None:
-    title = _esc_latex(node.get("title") or "Nutrition")
-    per = str(node.get("per") or "per serving")
+    lang = _translator_lang(self, node)
+    raw_t = str(node.get("title") or "").strip()
+    title = _esc_latex(raw_t if (raw_t and raw_t != "Nutrition") else i18n_t(lang, "recipe.nutrition"))
+    raw_per = str(node.get("per") or "").strip()
+    per = raw_per if (raw_per and raw_per != "per serving") else i18n_t(lang, "recipe.per_serving")
     profile = node.get("nutrition_profile") or {}
     dec_sep = str(node.get("effective_decimal_sep") or ".")
     per_100g = list(profile.get("nutrients_per_100g") or [])
@@ -1376,7 +1392,7 @@ def latex_visit_recipe_nutrition_node(self: Any, node: recipe_nutrition_node) ->
     if per_100g:
         ws_plain = _nutrition_weight_summary(profile, dec_sep)
         if profile.get("is_auto_calculated") and profile.get("nutrition_source"):
-            src_txt = f"Auto-calculated from ingredients · {profile['nutrition_source']}"
+            src_txt = f"{i18n_t(lang, 'pdf.auto_calculated_from')} · {profile['nutrition_source']}"
             ws_plain = f"{ws_plain} · {src_txt}" if ws_plain else src_txt
         weight_summary = _esc_latex(ws_plain)
         cells_100 = " \\textbar{} ".join(
@@ -1407,7 +1423,13 @@ def latex_depart_recipe_nutrition_node(self: Any, node: recipe_nutrition_node) -
 
 
 def latex_visit_recipe_note_node(self: Any, node: recipe_note_node) -> None:
-    title = _esc_latex(node.get("title") or "Kitchen Note")
+    lang = _translator_lang(self, node)
+    ntype = str(node.get("note_type") or "").strip().lower()
+    raw_t = str(node.get("title") or "").strip()
+    if raw_t and raw_t not in {"Kitchen Note", "Chef's Tip", "Serving & Pairing", "Serving", "Storage", "Ingredient Swap", "Make Ahead", "Baker's Note"}:
+        title = _esc_latex(raw_t)
+    else:
+        title = _esc_latex(i18n_t(lang, f"notes.{ntype}", default=i18n_t(lang, "notes.default")))
     self.body.append(f"\n\\begin{{saffronNote}}{{{title}}}\n")
 
 
@@ -1416,16 +1438,22 @@ def latex_depart_recipe_note_node(self: Any, node: recipe_note_node) -> None:
 
 
 def latex_visit_recipe_index_node(self: Any, node: recipe_index_node) -> None:
+    lang = _translator_lang(self, node)
     recipes = list(node.get("resolved_recipes") or [])
-    title = _esc_latex(node.get("title") or "Recipe Directory")
+    raw_t = str(node.get("title") or "").strip()
+    title = _esc_latex(raw_t if (raw_t and raw_t not in {"Recipe Directory", "Explore Recipes"}) else i18n_t(lang, "pdf.directory_title"))
     self.body.append(f"\n\\subsection*{{{title}}}\n")
     if not recipes:
-        self.body.append("No recipes found.\n")
+        self.body.append(f"{_esc_latex(i18n_t(lang, 'pdf.no_recipes'))}\n")
         raise nodes.SkipNode
     self.body.append(
         "\\begin{longtable}{p{0.40\\linewidth}p{0.20\\linewidth}p{0.16\\linewidth}p{0.14\\linewidth}r}\n"
         "\\toprule\n"
-        "\\textbf{Recipe} & \\textbf{Course} & \\textbf{Time} & \\textbf{Yield} & \\textbf{Page} \\\\\n"
+        f"\\textbf{{{_esc_latex(i18n_t(lang, 'pdf.recipe_col'))}}} & "
+        f"\\textbf{{{_esc_latex(i18n_t(lang, 'pdf.course_col'))}}} & "
+        f"\\textbf{{{_esc_latex(i18n_t(lang, 'pdf.time_col'))}}} & "
+        f"\\textbf{{{_esc_latex(i18n_t(lang, 'recipe.yield'))}}} & "
+        f"\\textbf{{{_esc_latex(i18n_t(lang, 'pdf.page_col'))}}} \\\\\n"
         "\\midrule\n\\endhead\n"
     )
     for rec in recipes:
@@ -1839,6 +1867,7 @@ class RecipeConfluencePostTransform(SphinxPostTransform):
 # ---------------------------------------------------------------------------
 _FALLBACK_LATEX_PREAMBLE = r"""
 %% Saffron Recipe Fallback Macros (active when doxtr-pdf-layout-saffron is absent)
+\providecommand{\saffronRecipeLocalizedName}[1]{{\itshape #1\par\smallskip}}
 \providecommand{\saffronRecipeSubtitle}[1]{{\itshape #1\par\medskip}}
 \providecommand{\saffronRecipeSummary}[1]{{#1\par\medskip}}
 \providecommand{\saffronMetaItem}[2]{\textbf{#1:} #2\quad}

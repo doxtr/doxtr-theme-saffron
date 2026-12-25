@@ -10,6 +10,7 @@
     "more": "Plus",
     "tools": "Outils",
     "menu_board": "Tableau des menus",
+    "downloads": "Téléchargements",
     "search_recipes": "Rechercher des recettes...",
     "open_search": "Ouvrir la recherche de recettes",
     "search_title": "Rechercher des recettes ({shortcut})",
@@ -55,7 +56,10 @@
     "board_title": "Tableau des menus",
     "board_desc": "Vue plein écran & affichage",
     "board_drawer": "Aperçu du planning & Tableau des menus",
-    "kitchen_drawer": "Ma Cuisine & Favoris"
+    "kitchen_drawer": "Ma Cuisine & Favoris",
+    "downloads_title": "Téléchargements (PDF & ePub)",
+    "downloads_desc": "Livres hors ligne par langue et catégorie",
+    "downloads_drawer": "Livres de cuisine (PDF & ePub)"
   },
   "recipe": {
     "yield": "Portions",
@@ -363,5 +367,38 @@
     "disconnect": "Déconnecter",
     "favorites_heading": "Favoris et notes enregistrés dans ce navigateur",
     "no_favorites": "Aucun favori enregistré dans ce navigateur."
+  },
+  "downloads": {
+    "page_title": "Téléchargements — Livres PDF & ePub",
+    "heading": "Téléchargements du livre",
+    "subtitle": "Téléchargez les éditions hors ligne en PDF (mode clair et sombre) et ePub3 pour toute la base ou par catégorie.",
+    "language_filter": "Langue",
+    "category_filter": "Catégorie",
+    "all_recipes_title": "Base de recettes complète",
+    "all_recipes_desc": "Toutes les recettes classées par catégorie avec intercalaires illustrés, tableaux nutritionnels et sommaire cliquable.",
+    "categories_heading": "Par catégorie",
+    "category_filter_all": "Toutes les catégories",
+    "pdf_light": "PDF (Clair)",
+    "pdf_dark": "PDF (Sombre)",
+    "epub": "ePub",
+    "recipes_count": "{count} recettes",
+    "download_btn": "Télécharger",
+    "empty_state": "Aucun livre compilé n'est encore disponible pour cette sélection.",
+    "loading": "Chargement des éditions disponibles…",
+    "light_hint": "Papier parchemin prêt à imprimer",
+    "dark_hint": "Mode sombre reposant",
+    "epub_hint": "Édition liseuse adaptable",
+    "edition_label": "Édition",
+    "kitchen_note": "Vous utilisez votre propre instance OpenRecipe Kitchen ? Ouvrez la page Téléchargements dans Kitchen pour compiler vos livres PDF & ePub avec doxtr/reactor."
+  },
+  "pdf": {
+    "edition": "Édition",
+    "recipe_col": "Recette",
+    "course_col": "Catégorie",
+    "time_col": "Temps",
+    "page_col": "Page",
+    "directory_title": "Index des recettes",
+    "no_recipes": "Aucune recette trouvée.",
+    "auto_calculated_from": "Calculé automatiquement à partir des ingrédients"
   }
 }
