@@ -2074,3 +2074,344 @@ def test_multilingual_i18n_folding_thesaurus_and_overlay(tmp_path: Path) -> None
     assert r"\begin{saffronSteps}{Zubereitung}" in tex_de
     assert r"\saffronMetaItem{Menge}" in tex_de
     assert r"\textbf{Rezept}" in tex_de
+
+
+def test_multi_value_recipe_category_all_formats_and_i18n(tmp_path: Path) -> None:
+    """Multi-value recipeCategory arrays work cleanly across JSON-LD, HTML, EPUB, LaTeX, text, and i18n."""
+    from doxtr_theme_saffron.schema_recipe import (
+        normalize_recipe_categories,
+        saffron_to_schema_jsonld,
+        schema_to_saffron_model,
+    )
+
+    assert normalize_recipe_categories(["Desserts", "Mains", "desserts", "  "]) == ["Desserts", "Mains"]
+    assert normalize_recipe_categories("Desserts, Mains, desserts") == ["Desserts", "Mains"]
+    assert normalize_recipe_categories("Mains") == ["Mains"]
+
+    base_ld = {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "identifier": "griessbrei",
+        "name": "Grießbrei",
+        "recipeYield": "4 servings",
+        "recipeCategory": ["Desserts", "Mains"],
+        "recipeIngredient": ["1 l milk", "100 g semolina", "40 g sugar"],
+        "recipeInstructions": [{"@type": "HowToStep", "text": "Simmer milk and semolina for 5 min."}],
+    }
+    model = schema_to_saffron_model(base_ld)
+    assert model["course"] == "Desserts"
+    assert model["courses"] == ["Desserts", "Mains"]
+    assert model["course_key"] == "desserts"
+    assert model["course_keys"] == ["desserts", "mains"]
+    emitted = saffron_to_schema_jsonld(model, base_schema=base_ld)
+    assert emitted["recipeCategory"] == ["Desserts", "Mains"]
+
+    single_model = schema_to_saffron_model({**base_ld, "recipeCategory": "Mains"})
+    assert saffron_to_schema_jsonld(single_model)["recipeCategory"] == "Mains"
+
+    src = tmp_path / "src"
+    (src / "desserts").mkdir(parents=True)
+    (src / "mains").mkdir(parents=True)
+    (src / "locales" / "de" / "recipes").mkdir(parents=True)
+    (src / "conf.py").write_text(
+        """
+project = "Multi Cat Test"
+extensions = ["doxtr_theme_saffron"]
+doxtr_theme_saffron_export_catalog_api = True
+doxtr_theme_saffron_translations_dir = "locales"
+""",
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text(
+        """
+Multi Cat Test
+==============
+
+.. recipe-index::
+   :title: Explore Recipes
+
+.. toctree::
+   :maxdepth: 2
+
+   desserts/index
+   mains/index
+""",
+        encoding="utf-8",
+    )
+    (src / "desserts" / "index.rst").write_text(
+        """
+Desserts
+========
+
+.. toctree::
+   :hidden:
+
+   griessbrei
+
+.. only:: html and not epub
+
+   .. recipe-index::
+      :course: Desserts
+      :show-filters: false
+      :columns: 3
+""",
+        encoding="utf-8",
+    )
+    (src / "mains" / "index.rst").write_text(
+        """
+Mains
+=====
+
+.. toctree::
+   :hidden:
+
+   pasta
+
+.. only:: html and not epub
+
+   .. recipe-index::
+      :course: Mains
+      :show-filters: false
+      :columns: 3
+""",
+        encoding="utf-8",
+    )
+    (src / "desserts" / "griessbrei.rst").write_text(
+        """
+Grießbrei
+=========
+
+.. recipe:: Grießbrei
+   :id: griessbrei
+   :servings: 4 servings
+   :course: Desserts, Mains
+
+   .. ingredients::
+      1 l | milk
+      100 g | semolina
+      40 g | sugar
+
+   .. steps::
+      Simmer gently for :timer:`5 min`.
+""",
+        encoding="utf-8",
+    )
+    (src / "mains" / "pasta.rst").write_text(
+        """
+Simple Pasta
+============
+
+.. recipe:: Simple Pasta
+   :id: pasta
+   :servings: 2 servings
+   :course: Mains
+
+   .. ingredients::
+      200 g | pasta
+
+   .. steps::
+      Boil for :timer:`8 min`.
+""",
+        encoding="utf-8",
+    )
+    (src / "locales" / "de" / "recipes" / "griessbrei.json").write_text(
+        json.dumps(
+            {
+                "localizedName": "Grießbrei",
+                "recipeCategory": ["Desserts", "Hauptgerichte"],
+                "recipeIngredient": ["1 l Milch", "100 g Grieß", "40 g Zucker"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "5 Minuten köcheln lassen."}],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    # Switch griessbrei to JSON-LD source so canonical base_schema + sidecar translations apply cleanly
+    (src / "desserts" / "griessbrei.rst").unlink()
+    (src / "desserts" / "griessbrei.jsonld").write_text(json.dumps(base_ld), encoding="utf-8")
+
+    # EN build
+    en_out = tmp_path / "html_en"
+    Sphinx(src, src, en_out, tmp_path / "dt_en", buildername="html").build(force_all=True)
+    en_idx = (en_out / "index.html").read_text(encoding="utf-8")
+    assert 'data-course="desserts"' in en_idx
+    assert 'data-courses="desserts|mains"' in en_idx
+    assert "Desserts · Mains" in en_idx
+    assert '<option value="desserts">Desserts</option>' in en_idx
+    assert '<option value="mains">Mains</option>' in en_idx
+
+    en_mains = (en_out / "mains" / "index.html").read_text(encoding="utf-8")
+    assert "Grießbrei" in en_mains
+    assert "Simple Pasta" in en_mains
+    assert "../desserts/griessbrei.html" in en_mains
+    assert "Explore Recipes" not in en_mains
+
+    en_cat = json.loads((en_out / "api" / "v1" / "catalog.json").read_text(encoding="utf-8"))
+    gb = next(r for r in en_cat["recipes"] if r["id"] == "griessbrei")
+    assert gb["course"] == "Desserts"
+    assert gb["courses"] == ["Desserts", "Mains"]
+    assert gb["course_keys"] == ["desserts", "mains"]
+
+    # DE build: localized kicker + canonical course_keys + canonical JSON-LD export
+    de_out = tmp_path / "html_de"
+    Sphinx(
+        src,
+        src,
+        de_out,
+        tmp_path / "dt_de",
+        buildername="html",
+        confoverrides={"language": "de"},
+    ).build(force_all=True)
+    de_mains = (de_out / "mains" / "index.html").read_text(encoding="utf-8")
+    assert "Grießbrei" in de_mains
+    assert "Desserts · Hauptgerichte" in de_mains
+    de_idx = (de_out / "index.html").read_text(encoding="utf-8")
+    assert de_idx.count("Hauptgerichte") >= 1
+    assert '<option value="hauptgerichte">' not in de_idx
+    assert '<option value="mains">Hauptgerichte</option>' in de_idx
+    de_jsonld = json.loads((de_out / "_static" / "recipes" / "griessbrei.jsonld").read_text(encoding="utf-8"))
+    assert de_jsonld["recipeCategory"] == ["Desserts", "Mains"]
+
+    # LaTeX, EPUB, and plain text outputs
+    tex_out = tmp_path / "latex"
+    Sphinx(src, src, tex_out, tmp_path / "dt_tex", buildername="latex").build(force_all=True)
+    tex = next(tex_out.glob("*.tex")).read_text(encoding="utf-8")
+    assert "Desserts · Mains" in tex
+    assert "Desserts, Mains" in tex
+
+    epub_out = tmp_path / "epub"
+    Sphinx(src, src, epub_out, tmp_path / "dt_epub", buildername="epub").build(force_all=True)
+    ep = next(epub_out.glob("*.epub"))
+    with zipfile.ZipFile(ep) as zf:
+        ep_txt = "\n".join(zf.read(n).decode("utf-8", "ignore") for n in zf.namelist() if n.endswith(".xhtml"))
+    assert "Desserts · Mains" in ep_txt
+
+    txt_out = tmp_path / "text"
+    Sphinx(src, src, txt_out, tmp_path / "dt_txt", buildername="text").build(force_all=True)
+    txt = (txt_out / "desserts" / "griessbrei.txt").read_text(encoding="utf-8")
+    assert "Course: Desserts, Mains" in txt
+
+
+def test_hierarchical_subcategories_i18n_optgroup_and_grouped_category_page(tmp_path: Path) -> None:
+    """2-level Category / Subcategory taxonomy works across schema, i18n, optgroups, and grouped pages."""
+    from doxtr_theme_saffron.schema_recipe import (
+        CANONICAL_CATEGORY_TREE,
+        category_match_keys,
+        normalize_recipe_categories,
+        split_category_path,
+    )
+    from doxtr_theme_saffron.i18n import apply_recipe_translation, translate_enum_value
+
+    assert len(CANONICAL_CATEGORY_TREE) == 8
+    assert split_category_path("Breakfast / Eggs & Savory Skillets") == (
+        "Breakfast & Brunch",
+        "Eggs & Savory Skillets",
+    )
+    assert split_category_path("Pantry") == ("Pantry & Sauces", "")
+    assert normalize_recipe_categories(["Custom, Name / Sub, One", "Desserts/Cakes & Tortes"]) == [
+        "Custom, Name / Sub, One",
+        "Desserts / Cakes & Tortes",
+    ]
+    assert category_match_keys(["Desserts / Puddings & Sweet Porridges", "Mains / Sweet Mains"]) == [
+        "desserts",
+        "desserts / puddings & sweet porridges",
+        "mains",
+        "mains / sweet mains",
+    ]
+    assert translate_enum_value("de", "courses", "Mains / Sweet Mains") == "Hauptgerichte › Süße Hauptgerichte"
+
+    # Legacy sidecar translating only parent category must NOT drop subcategory!
+    base_model = schema_to_saffron_model(
+        {
+            "@context": "https://schema.org",
+            "@type": "Recipe",
+            "identifier": "griessbrei",
+            "name": "Grießbrei",
+            "recipeYield": "4 servings",
+            "recipeCategory": ["Desserts / Puddings & Sweet Porridges", "Mains / Sweet Mains"],
+            "recipeIngredient": ["1 l milk", "100 g semolina"],
+            "recipeInstructions": [{"@type": "HowToStep", "text": "Simmer 5 min."}],
+        }
+    )
+    tr_de = apply_recipe_translation(base_model, {"localizedName": "Grießbrei", "recipeCategory": "Desserts"}, "de")
+    assert tr_de["courses"] == ["Desserts › Puddings & süße Breie", "Hauptgerichte › Süße Hauptgerichte"]
+    assert "desserts" in tr_de["category_keys"]
+    assert "mains / sweet mains" in tr_de["category_keys"]
+
+    src = tmp_path / "src_sub"
+    (src / "desserts").mkdir(parents=True)
+    (src / "mains").mkdir(parents=True)
+    (src / "conf.py").write_text(
+        'project = "SubCatTest"\nextensions = ["doxtr_theme_saffron"]\ndoxtr_theme_saffron_export_catalog_api = True\n',
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text(
+        "SubCatTest\n==========\n\n.. recipe-index::\n\n.. toctree::\n   :maxdepth: 2\n\n   desserts/index\n   mains/index\n",
+        encoding="utf-8",
+    )
+    (src / "desserts" / "index.rst").write_text(
+        "Desserts\n========\n\n.. toctree::\n   :hidden:\n\n   griessbrei\n\n"
+        ".. only:: html and not epub\n\n   .. recipe-index::\n      :course: Desserts\n      :show-filters: false\n      :group-by-subcategory: true\n",
+        encoding="utf-8",
+    )
+    (src / "mains" / "index.rst").write_text(
+        "Mains\n=====\n\n.. toctree::\n   :hidden:\n\n   pasta\n\n"
+        ".. only:: html and not epub\n\n   .. recipe-index::\n      :course: Mains\n      :show-filters: false\n      :group-by-subcategory: true\n",
+        encoding="utf-8",
+    )
+    (src / "desserts" / "griessbrei.jsonld").write_text(
+        json.dumps(
+            {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "identifier": "griessbrei",
+                "name": "Grießbrei",
+                "recipeCategory": ["Desserts / Puddings & Sweet Porridges", "Mains / Sweet Mains"],
+                "recipeYield": "4 servings",
+                "recipeIngredient": ["1 l milk", "100 g semolina"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "Simmer."}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (src / "mains" / "pasta.jsonld").write_text(
+        json.dumps(
+            {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "identifier": "pasta",
+                "name": "Spaghetti Bolognese",
+                "recipeCategory": "Mains / Pasta & Noodles",
+                "recipeYield": "4 servings",
+                "recipeIngredient": ["400 g spaghetti"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "Boil."}],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    out_en = tmp_path / "html_en"
+    Sphinx(src, src, out_en, tmp_path / "dt_en", buildername="html").build(force_all=True)
+    idx_html = (out_en / "index.html").read_text(encoding="utf-8")
+    assert '<optgroup label="Mains">' in idx_html
+    assert '<option value="mains">All Mains</option>' in idx_html
+    assert '<option value="mains / pasta &amp; noodles">Pasta &amp; Noodles</option>' in idx_html
+    assert '<option value="mains / sweet mains">Sweet Mains</option>' in idx_html
+    assert 'data-course="desserts"' in idx_html
+    assert 'data-courses="desserts|desserts / puddings &amp; sweet porridges|mains|mains / sweet mains"' in idx_html
+
+    mains_html = (out_en / "mains" / "index.html").read_text(encoding="utf-8")
+    assert "data-saffron-subcat-bar" in mains_html
+    assert 'data-saffron-subcat-section="pasta &amp; noodles"' in mains_html
+    assert 'data-saffron-subcat-section="sweet mains"' in mains_html
+    assert "Fish &amp; Seafood" not in mains_html  # empty subcategory stays hidden
+
+    # DE build translates optgroup labels and section headings cleanly
+    out_de = tmp_path / "html_de"
+    Sphinx(src, src, out_de, tmp_path / "dt_de", buildername="html", confoverrides={"language": "de"}).build(force_all=True)
+    de_mains = (out_de / "mains" / "index.html").read_text(encoding="utf-8")
+    assert "Pasta &amp; Nudeln" in de_mains
+    assert "Süße Hauptgerichte" in de_mains
+    de_idx = (out_de / "index.html").read_text(encoding="utf-8")
+    assert '<optgroup label="Hauptgerichte">' in de_idx
+    assert '<option value="mains">Alle Hauptgerichte</option>' in de_idx

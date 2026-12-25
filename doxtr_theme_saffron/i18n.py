@@ -342,11 +342,63 @@ def get_meal_slot_labels(lang: str | None = None) -> dict[str, str]:
     return {str(k): str(v) for k, v in raw.items()}
 
 
+def _split_cat_path(raw: str) -> tuple[str, str]:
+    text = str(raw or "").strip()
+    if not text:
+        return "", ""
+    p_raw, s_raw = text, ""
+    for sep in ("/", "›"):
+        if sep in text:
+            p_raw, s_raw = text.split(sep, 1)
+            break
+    p_clean = p_raw.strip()
+    aliases = {"breakfast": "Breakfast & Brunch", "pantry": "Pantry & Sauces"}
+    parent = aliases.get(p_clean.lower(), p_clean)
+    return parent, s_raw.strip()
+
+
+def _cat_match_keys(courses: Iterable[str]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in courses or ():
+        parent, sub = _split_cat_path(str(raw or ""))
+        if parent:
+            pk = parent.lower()
+            if pk not in seen:
+                seen.add(pk)
+                out.append(pk)
+        if parent and sub:
+            fk = f"{parent} / {sub}".lower()
+            if fk not in seen:
+                seen.add(fk)
+                out.append(fk)
+    return out
+
+
+def translate_course_display(lang: str | None, raw_path: str) -> str:
+    """Translate ``'Category / Subcategory'`` to localized ``'Category › Subcategory'``."""
+    parent, sub = _split_cat_path(raw_path)
+    if not parent and not sub:
+        return ""
+    p_lbl = translate_enum_value(lang, "courses", parent) if parent else ""
+    if not sub:
+        return p_lbl
+    s_lbl = translate_enum_value(lang, "subcategories", sub)
+    return f"{p_lbl} › {s_lbl}" if p_lbl else s_lbl
+
+
 def translate_enum_value(lang: str | None, section: str, value: str) -> str:
-    """Translate a canonical facet value (course/diet/difficulty/season) if known."""
+    """Translate a canonical facet value (course/subcategory/diet/difficulty/season) if known."""
     raw = str(value or "").strip()
     if not raw:
         return ""
+    if section == "courses" and ("/" in raw or "›" in raw):
+        parent, sub = _split_cat_path(raw)
+        p_lbl = translate_enum_value(lang, "courses", parent) if parent else ""
+        if not sub:
+            return p_lbl
+        s_lbl = translate_enum_value(lang, "subcategories", sub)
+        return f"{p_lbl} › {s_lbl}" if p_lbl else s_lbl
     cat = get_ui_catalog(lang)
     table = cat.get(section) or {}
     low = raw.lower()
@@ -416,6 +468,33 @@ def _split_translated_ing_line(raw_line: str) -> tuple[str, str]:
     return text, ""
 
 
+def _normalize_categories(raw: Any) -> list[str]:
+    if raw is None:
+        return []
+    is_seq = isinstance(raw, (list, tuple))
+    items = list(raw) if is_seq else [raw]
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in items:
+        if item is None:
+            continue
+        s = str(item.get("@value") or item.get("name") or "").strip() if isinstance(item, dict) else str(item).strip()
+        if not s:
+            continue
+        parts = [s] if is_seq else s.split(",")
+        for part in parts:
+            clean = part.strip()
+            if not clean:
+                continue
+            parent, sub = _split_cat_path(clean)
+            norm = f"{parent} / {sub}" if (parent and sub) else (parent or sub)
+            low = norm.lower()
+            if norm and low not in seen:
+                seen.add(low)
+                out.append(norm)
+    return out
+
+
 def apply_recipe_translation(
     model: dict[str, Any],
     trans: dict[str, Any] | None,
@@ -425,7 +504,13 @@ def apply_recipe_translation(
     out = dict(model)
     code = normalize_lang(lang)
     out["lang"] = code
-    out["course_key"] = str(model.get("course") or "").strip().lower()
+    base_courses = _normalize_categories(model.get("courses") or model.get("course"))
+    out["course_keys"] = [c.lower() for c in base_courses]
+    out["course_key"] = out["course_keys"][0] if out["course_keys"] else ""
+    out["category_keys"] = _cat_match_keys(base_courses)
+    display_defaults = [translate_course_display(code, c) if ("/" in c or "›" in c) else c for c in base_courses]
+    out["courses"] = display_defaults
+    out["course"] = display_defaults[0] if display_defaults else ""
     out["difficulty_key"] = str(model.get("difficulty") or "").strip().lower()
     out["season_key"] = str(model.get("season") or "").strip().lower()
 
@@ -454,8 +539,30 @@ def apply_recipe_translation(
         _num, y_unit = parse_servings(y_raw)
         if y_unit:
             out["yield_unit"] = y_unit
-    if trans.get("recipeCategory"):
-        out["course"] = str(trans["recipeCategory"]).strip()
+    if trans.get("recipeCategory") or base_courses:
+        t_cats = _normalize_categories(trans.get("recipeCategory")) if trans.get("recipeCategory") else []
+        loc_courses: list[str] = []
+        seen_loc: set[str] = set()
+        for idx, base_c in enumerate(base_courses):
+            has_sub = "/" in base_c or "›" in base_c
+            cand_raw = t_cats[idx] if idx < len(t_cats) else ""
+            if cand_raw and (not has_sub or "/" in cand_raw or "›" in cand_raw):
+                val = translate_course_display(code, cand_raw) if ("/" in cand_raw or "›" in cand_raw) else cand_raw
+            else:
+                val = translate_course_display(code, base_c)
+            low = val.lower()
+            if val and low not in seen_loc:
+                seen_loc.add(low)
+                loc_courses.append(val)
+        for extra in t_cats[len(base_courses) :]:
+            val = translate_course_display(code, extra) if ("/" in extra or "›" in extra) else extra
+            low = val.lower()
+            if val and low not in seen_loc:
+                seen_loc.add(low)
+                loc_courses.append(val)
+        if loc_courses:
+            out["courses"] = loc_courses
+            out["course"] = loc_courses[0]
     if trans.get("recipeCuisine"):
         out["cuisine"] = str(trans["recipeCuisine"]).strip()
     if trans.get("difficulty"):
@@ -584,10 +691,27 @@ def build_recipe_search_terms(
     ingredients: Iterable[Any] = (),
     cuisine: str = "",
     course: str = "",
+    courses: Iterable[str] = (),
     translations: dict[str, dict[str, Any]] | None = None,
 ) -> list[str]:
     """Assemble folded original, alternate, translated, and concept terms for cross-lingual search."""
     raw_chunks: list[str] = [title, cuisine, course]
+    for c_item in (courses or ()):
+        if c_item:
+            raw_chunks.append(str(c_item))
+            cp, cs = _split_cat_path(str(c_item))
+            if cp:
+                raw_chunks.append(cp)
+            if cs:
+                raw_chunks.append(cs)
+                for lcode in SUPPORTED_LANGUAGES:
+                    raw_chunks.append(translate_enum_value(lcode, "subcategories", cs))
+    if course:
+        cp, cs = _split_cat_path(course)
+        if cs:
+            raw_chunks.append(cs)
+            for lcode in SUPPORTED_LANGUAGES:
+                raw_chunks.append(translate_enum_value(lcode, "subcategories", cs))
     raw_chunks.extend(str(a) for a in (alternate_names or ()) if a)
     if isinstance(localized_names, dict):
         raw_chunks.extend(str(v) for v in localized_names.values() if v)
@@ -601,9 +725,11 @@ def build_recipe_search_terms(
         for tr in translations.values():
             if not isinstance(tr, dict):
                 continue
-            for field in ("localizedName", "name", "recipeCategory", "recipeCuisine"):
+            for field in ("localizedName", "name", "recipeCuisine"):
                 if tr.get(field):
                     raw_chunks.append(str(tr[field]))
+            if tr.get("recipeCategory"):
+                raw_chunks.extend(_normalize_categories(tr["recipeCategory"]))
             kw = tr.get("keywords")
             if isinstance(kw, list):
                 raw_chunks.extend(str(k) for k in kw if k)

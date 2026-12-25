@@ -195,6 +195,187 @@ def _as_list(val: Any) -> list[Any]:
     return [val]
 
 
+CANONICAL_CATEGORY_TREE: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    (
+        "bread-baking",
+        "Bread & Baking",
+        (
+            "Sourdough & Hearth Breads",
+            "Regional & Traditional Breads",
+            "Rolls & Flatbreads",
+            "Sweet & Enriched Bakes",
+            "Savory Bakes & Quiches",
+        ),
+    ),
+    (
+        "breakfast",
+        "Breakfast & Brunch",
+        (
+            "Eggs & Savory Skillets",
+            "Pancakes & Sweet Skillets",
+            "Porridges & Granola",
+            "Brunch Pastries & Toasts",
+        ),
+    ),
+    (
+        "mains",
+        "Mains",
+        (
+            "Pasta & Noodles",
+            "Rice & Grains",
+            "Meat & Poultry",
+            "Fish & Seafood",
+            "Plant-Based & Bowls",
+            "Sweet Mains",
+        ),
+    ),
+    (
+        "soups-salads",
+        "Soups & Salads",
+        (
+            "Creamy & Blended Soups",
+            "Broths & Stews",
+            "Warm & Roasted Salads",
+            "Fresh & Leafy Salads",
+            "Grain & Legume Salads",
+        ),
+    ),
+    (
+        "sides-starters",
+        "Sides & Starters",
+        (
+            "Appetizers & Small Plates",
+            "Vegetable Sides",
+            "Potatoes & Dumplings",
+            "Dips & Spreads",
+        ),
+    ),
+    (
+        "desserts",
+        "Desserts",
+        (
+            "Cakes & Tortes",
+            "Cookies & Biscuits",
+            "Puddings & Sweet Porridges",
+            "Pies & Tarts",
+            "Frozen & Fruit Desserts",
+        ),
+    ),
+    (
+        "drinks",
+        "Drinks",
+        (
+            "Coffee & Tea",
+            "Smoothies & Lemonades",
+            "Cocktails & Mocktails",
+            "Fermented & Infused Drinks",
+        ),
+    ),
+    (
+        "pantry-sauces",
+        "Pantry & Sauces",
+        (
+            "Sauces & Dressings",
+            "Preserves & Ferments",
+            "Stocks & Broths",
+            "Spices & Infused Oils",
+        ),
+    ),
+)
+
+_TOP_LEVEL_CANONICAL: dict[str, str] = {
+    **{label.lower(): label for _slug, label, _subs in CANONICAL_CATEGORY_TREE},
+    "breakfast": "Breakfast & Brunch",
+    "pantry": "Pantry & Sauces",
+}
+_SUBCAT_CANONICAL: dict[str, str] = {
+    sub.lower(): sub
+    for _slug, _label, subs in CANONICAL_CATEGORY_TREE
+    for sub in subs
+}
+
+
+def split_category_path(raw: str) -> tuple[str, str]:
+    """Split ``'Category / Subcategory'`` (or ``'›'``) into canonical ``(parent, subcategory)``."""
+    text = str(raw or "").strip()
+    if not text:
+        return "", ""
+    parent_raw = text
+    sub_raw = ""
+    for sep in ("/", "›"):
+        if sep in text:
+            parent_raw, sub_raw = text.split(sep, 1)
+            break
+    parent_clean = parent_raw.strip()
+    sub_clean = sub_raw.strip()
+    parent = _TOP_LEVEL_CANONICAL.get(parent_clean.lower(), parent_clean)
+    sub = _SUBCAT_CANONICAL.get(sub_clean.lower(), sub_clean) if sub_clean else ""
+    return parent, sub
+
+
+def format_category_path(parent: str, sub: str = "", *, sep: str = " / ") -> str:
+    p = str(parent or "").strip()
+    s = str(sub or "").strip()
+    if p and s:
+        return f"{p}{sep}{s}"
+    return p or s
+
+
+def category_match_keys(courses: list[str] | tuple[str, ...]) -> list[str]:
+    """Return deduplicated lowercase match keys including both parent and full paths."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in courses or ():
+        parent, sub = split_category_path(str(raw or ""))
+        if parent:
+            pk = parent.lower()
+            if pk not in seen:
+                seen.add(pk)
+                out.append(pk)
+        if parent and sub:
+            fk = format_category_path(parent, sub, sep=" / ").lower()
+            if fk not in seen:
+                seen.add(fk)
+                out.append(fk)
+    return out
+
+
+def normalize_recipe_categories(raw: Any) -> list[str]:
+    """Normalize a single or multi-value ``recipeCategory`` into canonical ordered paths.
+
+    Lists/tuples preserve commas inside individual elements; a plain string is
+    split on commas. Top-level aliases (e.g. ``Breakfast`` -> ``Breakfast & Brunch``)
+    and ``/`` or ``›`` separators are normalized to ``Category / Subcategory``.
+    """
+    if raw is None:
+        return []
+    is_seq = isinstance(raw, (list, tuple))
+    items = list(raw) if is_seq else [raw]
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in items:
+        if item is None:
+            continue
+        if isinstance(item, dict):
+            s = str(item.get("@value") or item.get("name") or "").strip()
+        else:
+            s = str(item).strip()
+        if not s:
+            continue
+        parts = [s] if is_seq else s.split(",")
+        for part in parts:
+            clean = part.strip()
+            if not clean:
+                continue
+            parent, sub = split_category_path(clean)
+            norm = format_category_path(parent, sub, sep=" / ")
+            low = norm.lower()
+            if norm and low not in seen:
+                seen.add(low)
+                out.append(norm)
+    return out
+
+
 def _is_recipe_type(val: Any) -> bool:
     for item in _as_list(val):
         if _strip_schema_prefix(str(item)) == "Recipe":
@@ -703,7 +884,11 @@ def _parse_plain_text_recipe(raw: str) -> dict[str, Any]:
                 tm = parse_duration_minutes(val)
                 data["totalTime"] = format_iso_duration(tm) or val
             elif key in ("category", "course"):
-                data["recipeCategory"] = val
+                cats = normalize_recipe_categories(val)
+                if len(cats) == 1:
+                    data["recipeCategory"] = cats[0]
+                elif cats:
+                    data["recipeCategory"] = cats
             elif key == "cuisine":
                 data["recipeCuisine"] = val
             elif key in ("keywords", "tags"):
@@ -1112,8 +1297,11 @@ def schema_to_saffron_model(
             total_min = sum(parts)
     total_raw = format_human_duration(total_min) if total_min is not None else str(total_src or "").strip()
 
-    course_raw = ov.get("course") or ov.get("category") or schema_dict.get("recipeCategory") or ""
-    course = str(course_raw[0] if isinstance(course_raw, list) and course_raw else course_raw).strip()
+    courses = normalize_recipe_categories(ov.get("course") or ov.get("category") or schema_dict.get("recipeCategory"))
+    course = courses[0] if courses else ""
+    course_keys = [c.lower() for c in courses]
+    course_key = course_keys[0] if course_keys else ""
+    cat_keys = category_match_keys(courses)
     cuisine_raw = ov.get("cuisine") or schema_dict.get("recipeCuisine") or ""
     cuisine = str(cuisine_raw[0] if isinstance(cuisine_raw, list) and cuisine_raw else cuisine_raw).strip()
 
@@ -1234,6 +1422,10 @@ def schema_to_saffron_model(
         "total_min": total_min,
         "difficulty": difficulty,
         "course": course,
+        "courses": courses,
+        "course_key": course_key,
+        "course_keys": course_keys,
+        "category_keys": cat_keys,
         "cuisine": cuisine,
         "diets": diets,
         "tags": tags,
@@ -1316,8 +1508,11 @@ def saffron_to_schema_jsonld(
         ld["author"] = {"@type": "Person", "name": str(record["author"])}
     if record.get("date"):
         ld["datePublished"] = str(record["date"])
-    if record.get("course"):
-        ld["recipeCategory"] = str(record["course"])
+    cats = normalize_recipe_categories(record.get("courses") or record.get("course"))
+    if len(cats) == 1:
+        ld["recipeCategory"] = cats[0]
+    elif len(cats) > 1:
+        ld["recipeCategory"] = cats
     if record.get("cuisine"):
         ld["recipeCuisine"] = str(record["cuisine"])
     if record.get("diets"):

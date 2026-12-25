@@ -47,8 +47,10 @@ from .quantities import (
 )
 from .schema_recipe import (
     SCHEMA_ORG_RECIPE_URL,
+    category_match_keys,
     detect_recipe_format,
     load_schema_recipe,
+    normalize_recipe_categories,
     saffron_to_schema_jsonld,
     schema_to_saffron_model,
 )
@@ -818,6 +820,17 @@ def finalize_recipe_card(
     localized_name = str(card.get("localized_name") or "")
     in_language = str(card.get("in_language") or "")
     search_terms = list(card.get("search_terms") or [])
+    rec_courses = normalize_recipe_categories(card.get("courses") or card.get("course"))
+    rec_course_keys = [
+        str(k).strip().lower()
+        for k in (card.get("course_keys") or rec_courses)
+        if str(k).strip()
+    ]
+    rec_cat_keys = [
+        str(k).strip().lower()
+        for k in (card.get("category_keys") or category_match_keys(rec_course_keys or rec_courses))
+        if str(k).strip()
+    ]
     if not search_terms:
         search_terms = build_recipe_search_terms(
             title=title,
@@ -827,6 +840,7 @@ def finalize_recipe_card(
             ingredients=nutr_ingredients,
             cuisine=str(card["cuisine"] or ""),
             course=str(card["course"] or ""),
+            courses=rec_courses,
             translations=translations_map,
         )
     record: dict[str, Any] = {
@@ -841,7 +855,9 @@ def finalize_recipe_card(
         "search_terms": search_terms,
         "translations": translations_map,
         "has_translation": bool(card.get("has_translation")),
-        "course_key": str(card.get("course_key") or card["course"] or "").strip().lower(),
+        "course_key": rec_course_keys[0] if rec_course_keys else str(card.get("course_key") or card["course"] or "").strip().lower(),
+        "course_keys": rec_course_keys,
+        "category_keys": rec_cat_keys,
         "difficulty_key": str(card.get("difficulty_key") or card["difficulty"] or "").strip().lower(),
         "season_key": str(card.get("season_key") or card["season"] or "").strip().lower(),
         "subtitle": card["subtitle"],
@@ -858,7 +874,8 @@ def finalize_recipe_card(
         "rest_min": card["rest_min"],
         "total_min": card["total_min"],
         "difficulty": card["difficulty"],
-        "course": card["course"],
+        "course": rec_courses[0] if rec_courses else str(card["course"] or ""),
+        "courses": rec_courses,
         "cuisine": card["cuisine"],
         "diets": list(card["diets"]),
         "allergens": detected_allergens,
@@ -930,6 +947,12 @@ def finalize_recipe_card(
         if any(record.get("step_images") or [])
         else None,
     )
+    if isinstance(base_schema, dict) and base_schema.get("recipeCategory"):
+        canon_cats = normalize_recipe_categories(base_schema.get("recipeCategory"))
+        if len(canon_cats) == 1:
+            record["schema_jsonld"]["recipeCategory"] = canon_cats[0]
+        elif len(canon_cats) > 1:
+            record["schema_jsonld"]["recipeCategory"] = canon_cats
     entries[:] = [e for e in entries if e.get("id") != recipe_id]
     entries.append(record)
     card["allergens"] = detected_allergens
@@ -997,6 +1020,7 @@ def build_recipe_card_from_schema(
         ingredients=canonical_ingredients,
         cuisine=str(model.get("cuisine") or ""),
         course=str(model.get("course") or ""),
+        courses=list(model.get("courses") or []),
         translations=translations_map,
     )
 
@@ -1014,6 +1038,8 @@ def build_recipe_card_from_schema(
         "lang",
         "has_translation",
         "course_key",
+        "course_keys",
+        "category_keys",
         "difficulty_key",
         "season_key",
         "subtitle",
@@ -1031,6 +1057,7 @@ def build_recipe_card_from_schema(
         "total_min",
         "difficulty",
         "course",
+        "courses",
         "cuisine",
         "diets",
         "tags",
@@ -1247,7 +1274,8 @@ class RecipeDirective(Directive):
                 total_raw = format_human_duration(total_min)
 
         temp_info = parse_temperature(self.options.get("temp") or self.options.get("oven"))
-        course = (self.options.get("course") or self.options.get("category") or "").strip()
+        courses = normalize_recipe_categories(self.options.get("course") or self.options.get("category"))
+        course = courses[0] if courses else ""
         diets = _split_csv_list(self.options.get("diet"))
         tags = _split_csv_list(self.options.get("tags"))
         cuisine = (self.options.get("cuisine") or "").strip()
@@ -1286,6 +1314,10 @@ class RecipeDirective(Directive):
         card["total_min"] = total_min
         card["difficulty"] = difficulty
         card["course"] = course
+        card["courses"] = courses
+        card["course_keys"] = [c.lower() for c in courses]
+        card["course_key"] = courses[0].lower() if courses else ""
+        card["category_keys"] = category_match_keys(courses)
         card["cuisine"] = cuisine
         card["diets"] = diets
         card["tags"] = tags
@@ -1545,6 +1577,7 @@ class RecipeIndexDirective(Directive):
         "cuisine": directives.unchanged,
         "columns": directives.positive_int,
         "show-filters": directives.unchanged,
+        "group-by-subcategory": directives.unchanged,
         "limit": directives.positive_int,
         "class": directives.class_option,
     }
@@ -1561,6 +1594,8 @@ class RecipeIndexDirective(Directive):
         node["filter_cuisine"] = (self.options.get("cuisine") or "").strip().lower()
         node["columns"] = self.options.get("columns") or 3
         node["show_filters"] = show_filters
+        raw_group = str(self.options.get("group-by-subcategory", "false")).strip().lower()
+        node["group_by_subcategory"] = raw_group in {"true", "1", "yes", "on"}
         node["limit"] = self.options.get("limit")
         return [node]
 
@@ -1624,8 +1659,20 @@ def _filter_recipes_for_index(recipes: list[dict[str, Any]], idx_node: recipe_in
     f_cuisine = idx_node.get("filter_cuisine") or ""
 
     for rec in recipes:
-        if f_course and str(rec.get("course") or "").lower() != f_course:
-            continue
+        if f_course:
+            rec_course_keys = {
+                str(c).strip().lower()
+                for c in (
+                    *(rec.get("category_keys") or ()),
+                    *(rec.get("course_keys") or ()),
+                    *(rec.get("courses") or ()),
+                    rec.get("course_key") or "",
+                    rec.get("course") or "",
+                )
+                if str(c).strip()
+            }
+            if f_course not in rec_course_keys:
+                continue
         if f_cuisine and str(rec.get("cuisine") or "").lower() != f_cuisine:
             continue
         if f_diets:
@@ -1932,7 +1979,10 @@ def _on_build_finished_export_jsonld(app: Any, exception: Exception | None) -> N
                     "subtitle": str(rec.get("subtitle") or ""),
                     "summary": str(rec.get("summary") or ""),
                     "course": str(rec.get("course") or ""),
+                    "courses": list(rec.get("courses") or ([rec["course"]] if rec.get("course") else [])),
                     "course_key": str(rec.get("course_key") or rec.get("course") or "").lower(),
+                    "course_keys": list(rec.get("course_keys") or ([str(rec.get("course_key") or rec.get("course") or "").lower()] if (rec.get("course_key") or rec.get("course")) else [])),
+                    "category_keys": list(rec.get("category_keys") or category_match_keys(list(rec.get("course_keys") or rec.get("courses") or ([rec["course"]] if rec.get("course") else [])))),
                     "cuisine": str(rec.get("cuisine") or ""),
                     "difficulty": str(rec.get("difficulty") or ""),
                     "difficulty_key": str(rec.get("difficulty_key") or rec.get("difficulty") or "").lower(),

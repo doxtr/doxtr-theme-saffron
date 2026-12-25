@@ -32,15 +32,19 @@ from .nutrition_db import (
     load_bundled_ingredients,
 )
 from .schema_recipe import (
+    CANONICAL_CATEGORY_TREE,
     SCHEMA_ORG_RECIPE_URL,
+    category_match_keys,
     detect_recipe_format,
     load_schema_recipe,
+    normalize_recipe_categories,
     saffron_to_schema_jsonld,
     schema_to_saffron_model,
     serialize_schema_rdf,
+    split_category_path,
 )
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = PACKAGE_DIR / "assets"

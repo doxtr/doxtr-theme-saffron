@@ -25,7 +25,13 @@ from .i18n import (
     get_allergen_labels,
     normalize_lang,
     t as i18n_t,
+    translate_course_display,
     translate_enum_value,
+)
+from .schema_recipe import (
+    CANONICAL_CATEGORY_TREE,
+    category_match_keys,
+    split_category_path,
 )
 from .directives import (
     recipe_card_node,
@@ -134,6 +140,46 @@ def _emit_meta_item_html(label: str, value: str, *, extra_attrs: str = "") -> st
     )
 
 
+def _node_courses(obj: Any) -> list[str]:
+    raw = obj.get("courses") if obj is not None else None
+    out: list[str] = []
+    seen: set[str] = set()
+    if isinstance(raw, (list, tuple)):
+        for c in raw:
+            s = str(c or "").strip()
+            if s and s.lower() not in seen:
+                seen.add(s.lower())
+                out.append(s)
+    if not out and obj is not None:
+        single = str(obj.get("course") or "").strip()
+        if single:
+            out.append(single)
+    return out
+
+
+def _node_course_keys(obj: Any, courses: list[str]) -> list[str]:
+    raw = obj.get("course_keys") if obj is not None else None
+    out: list[str] = []
+    seen: set[str] = set()
+    if isinstance(raw, (list, tuple)):
+        for k in raw:
+            s = str(k or "").strip().lower()
+            if s and s not in seen:
+                seen.add(s)
+                out.append(s)
+    if not out and obj is not None:
+        ck = str(obj.get("course_key") or "").strip().lower()
+        if ck:
+            out.append(ck)
+    if not out:
+        for c in courses:
+            s = c.strip().lower()
+            if s and s not in seen:
+                seen.add(s)
+                out.append(s)
+    return out
+
+
 def html_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
     lang = _translator_lang(self, node)
     alg_labels = get_allergen_labels(lang)
@@ -143,7 +189,8 @@ def html_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
     subtitle = str(node.get("subtitle") or "")
     summary = str(node.get("summary") or "")
     rid = str(node.get("recipe_id") or "recipe")
-    course = str(node.get("course") or "")
+    courses = _node_courses(node)
+    course = courses[0] if courses else ""
     cuisine = str(node.get("cuisine") or "")
     difficulty = str(node.get("difficulty") or "")
     season = str(node.get("season") or "")
@@ -164,8 +211,8 @@ def html_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
     if _is_epub_translator(self):
         # Strictly static, zero-JS, XML-well-formed EPUB3 recipe card
         self.body.append(f'<div class="saffron-epub-recipe" id="{_esc_html(rid)}">\n')
-        if course or cuisine:
-            kicker = " · ".join(p for p in (course, cuisine) if p)
+        if courses or cuisine:
+            kicker = " · ".join(p for p in (*courses, cuisine) if p)
             self.body.append(f'<p class="saffron-epub-kicker">{_esc_html(kicker)}</p>\n')
         self.body.append(f'<h2 class="saffron-epub-title">{_esc_html(title)}{loc_span}</h2>\n')
         if subtitle:
@@ -221,7 +268,7 @@ def html_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
 
     # Header / Editorial Hero Copy
     self.body.append('<header class="saffron-recipe-header">\n')
-    kicker_parts = [p for p in (course, cuisine, season) if p]
+    kicker_parts = [*courses, *(p for p in (cuisine, season) if p)]
     if kicker_parts:
         self.body.append(
             '<div class="saffron-recipe-kicker">'
@@ -236,7 +283,7 @@ def html_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
     in_lang = normalize_lang(str(node.get("in_language") or "en"))
     if lang != in_lang and not bool(node.get("has_translation")):
         self.body.append(
-            f'<p class="saffron-fallback-badge">{_esc_html(i18n_t(lang, "recipe.shown_in_fallback", lang=in_lang.upper()))}</p>\n'
+            f'<p class="saffron-fallback-badge">{_esc_html(i18n_t(lang, "recipe.shown_in_fallback").replace("{lang}", in_lang.upper()))}</p>\n'
         )
 
     byline_bits = []
@@ -956,8 +1003,16 @@ def _render_recipe_card_preview_html(rec: dict[str, Any], *, lang: str = "en") -
         else ""
     )
     summary = _esc_html(rec.get("summary") or "")
-    course = str(rec.get("course") or "")
-    course_key = str(rec.get("course_key") or course).lower()
+    courses = _node_courses(rec)
+    course_keys = _node_course_keys(rec, courses)
+    raw_cat_keys = rec.get("category_keys")
+    if isinstance(raw_cat_keys, (list, tuple)) and raw_cat_keys:
+        cat_keys = [str(k).strip().lower() for k in raw_cat_keys if str(k).strip()]
+    else:
+        cat_keys = category_match_keys(course_keys or courses)
+    primary_parent, _primary_sub = split_category_path(course_keys[0] if course_keys else (courses[0] if courses else ""))
+    course = courses[0] if courses else ""
+    course_key = primary_parent.lower() if primary_parent else (course_keys[0] if course_keys else course.lower())
     cuisine = str(rec.get("cuisine") or "")
     total_raw = str(rec.get("total_raw") or "")
     total_min = rec.get("total_min")
@@ -994,7 +1049,7 @@ def _render_recipe_card_preview_html(rec: dict[str, Any], *, lang: str = "en") -
             f"</div>"
         )
 
-    kicker = " · ".join(_esc_html(p) for p in (course, cuisine) if p)
+    kicker = " · ".join(_esc_html(p) for p in (*courses, cuisine) if p)
     kicker_html = f'<div class="saffron-card-kicker">{kicker}</div>' if kicker else ""
     summary_html = f'<p class="saffron-card-summary">{summary}</p>' if summary else ""
     rec_allergens = list(rec.get("allergens") or [])
@@ -1038,6 +1093,7 @@ def _render_recipe_card_preview_html(rec: dict[str, Any], *, lang: str = "en") -
         f'data-alternate-names="{_esc_html("|".join(alt_names))}" '
         f'data-search-terms="{_esc_html(" ".join(search_terms[:160]))}" '
         f'data-course="{_esc_html(course_key)}" '
+        f'data-courses="{_esc_html("|".join(cat_keys))}" '
         f'data-cuisine="{_esc_html(cuisine.lower())}" '
         f'data-difficulty="{_esc_html(diff_key)}" '
         f'data-season="{_esc_html(season_key)}" '
@@ -1068,9 +1124,14 @@ def html_visit_recipe_index_node(self: Any, node: recipe_index_node) -> None:
     alg_labels = get_allergen_labels(lang)
     recipes = list(node.get("resolved_recipes") or [])
     raw_idx_title = str(node.get("title") or "").strip()
-    title = raw_idx_title if (raw_idx_title and raw_idx_title != "Explore Recipes") else i18n_t(lang, "finder.explore_recipes")
     columns = int(node.get("columns") or 3)
     show_filters = bool(node.get("show_filters", True))
+    if raw_idx_title == "Explore Recipes":
+        title = i18n_t(lang, "finder.explore_recipes")
+    elif raw_idx_title:
+        title = raw_idx_title
+    else:
+        title = i18n_t(lang, "finder.explore_recipes") if show_filters else ""
 
     if _is_epub_translator(self):
         self.body.append('<div class="saffron-epub-index">\n')
@@ -1095,7 +1156,59 @@ def html_visit_recipe_index_node(self: Any, node: recipe_index_node) -> None:
         raise nodes.SkipNode
 
     # Interactive HTML5 Food-Blog Recipe Finder
-    course_pairs = sorted({(str(r.get("course_key") or r.get("course") or "").lower(), str(r.get("course") or "")) for r in recipes if r.get("course")})
+    parent_order = {lbl.lower(): idx for idx, (_sl, lbl, _subs) in enumerate(CANONICAL_CATEGORY_TREE)}
+    sub_order: dict[str, dict[str, int]] = {
+        lbl.lower(): {sub.lower(): sidx for sidx, sub in enumerate(subs)}
+        for _sl, lbl, subs in CANONICAL_CATEGORY_TREE
+    }
+    tree_groups: dict[str, dict[str, Any]] = {}
+    for r in recipes:
+        rc = _node_courses(r)
+        rks = _node_course_keys(r, rc)
+        for idx, k in enumerate(rks):
+            p_key, s_key = split_category_path(k)
+            lbl_raw = rc[idx] if idx < len(rc) else k.title()
+            p_lbl_raw, s_lbl_raw = split_category_path(lbl_raw)
+            pk = p_key.lower()
+            if not pk:
+                continue
+            p_lbl = p_lbl_raw or translate_enum_value(lang, "courses", p_key)
+            grp = tree_groups.setdefault(pk, {"label": p_lbl, "subs": {}})
+            if s_key:
+                sk = s_key.lower()
+                s_lbl = s_lbl_raw or translate_enum_value(lang, "subcategories", s_key)
+                grp["subs"].setdefault(sk, s_lbl)
+
+    def _build_course_opts() -> str:
+        parts: list[str] = []
+        ordered_pks = sorted(
+            tree_groups.keys(),
+            key=lambda pk: (parent_order.get(pk, 999), tree_groups[pk]["label"].lower(), pk),
+        )
+        for pk in ordered_pks:
+            grp = tree_groups[pk]
+            p_lbl = grp["label"]
+            subs_map = grp["subs"]
+            if subs_map:
+                all_in = i18n_t(lang, "finder.all_in_category", label=p_lbl)
+                sub_ord = sub_order.get(pk, {})
+                sub_items = sorted(
+                    subs_map.items(),
+                    key=lambda kv: (sub_ord.get(kv[0], 999), kv[1].lower(), kv[0]),
+                )
+                sub_opts = "".join(
+                    f'<option value="{_esc_html(f"{pk} / {sk}")}">{_esc_html(sl)}</option>'
+                    for sk, sl in sub_items
+                )
+                parts.append(
+                    f'<optgroup label="{_esc_html(p_lbl)}">'
+                    f'<option value="{_esc_html(pk)}">{_esc_html(all_in)}</option>'
+                    f"{sub_opts}</optgroup>"
+                )
+            else:
+                parts.append(f'<option value="{_esc_html(pk)}">{_esc_html(p_lbl)}</option>')
+        return "".join(parts)
+
     cuisines = sorted({str(r.get("cuisine")) for r in recipes if r.get("cuisine")})
     diets = sorted({d for r in recipes for d in (r.get("diets") or [])})
     diff_pairs = sorted({(str(r.get("difficulty_key") or r.get("difficulty") or "").lower(), str(r.get("difficulty") or "")) for r in recipes if r.get("difficulty")})
@@ -1115,7 +1228,7 @@ def html_visit_recipe_index_node(self: Any, node: recipe_index_node) -> None:
         self.body.append(f'<h2 class="saffron-finder-title">{_esc_html(title)}</h2>\n')
 
     if show_filters:
-        course_opts = "".join(f'<option value="{_esc_html(k)}">{_esc_html(lbl)}</option>' for k, lbl in course_pairs)
+        course_opts = _build_course_opts()
         cuisine_opts = "".join(f'<option value="{_esc_html(c.lower())}">{_esc_html(c)}</option>' for c in cuisines)
         diff_opts = "".join(f'<option value="{_esc_html(k)}">{_esc_html(lbl)}</option>' for k, lbl in diff_pairs)
         season_opts = "".join(f'<option value="{_esc_html(k)}">{_esc_html(lbl)}</option>' for k, lbl in season_pairs)
@@ -1174,6 +1287,76 @@ def html_visit_recipe_index_node(self: Any, node: recipe_index_node) -> None:
             '  </div>\n'
             '</div>\n'
         )
+
+    filter_course_low = str(node.get("filter_course") or "").strip().lower()
+    group_by_sub = bool(node.get("group_by_subcategory", False))
+    if group_by_sub and filter_course_low and "/" not in filter_course_low:
+        target_parent, _ = split_category_path(filter_course_low)
+        tp_low = target_parent.lower()
+        sub_ord = sub_order.get(tp_low, {})
+        sub_buckets: dict[str, tuple[str, list[dict[str, Any]]]] = {}
+        ungrouped: list[dict[str, Any]] = []
+        for rec in recipes:
+            rc = _node_courses(rec)
+            rks = _node_course_keys(rec, rc)
+            matched_subs: list[tuple[str, str]] = []
+            for idx, k in enumerate(rks):
+                pk, sk = split_category_path(k)
+                if pk.lower() == tp_low and sk:
+                    lbl_raw = rc[idx] if idx < len(rc) else ""
+                    _pl, sl_raw = split_category_path(lbl_raw)
+                    s_lbl = sl_raw or translate_enum_value(lang, "subcategories", sk)
+                    pair = (sk.lower(), s_lbl)
+                    if pair not in matched_subs:
+                        matched_subs.append(pair)
+            if matched_subs:
+                for sk_low, s_lbl in matched_subs:
+                    bucket = sub_buckets.setdefault(sk_low, (s_lbl, []))
+                    if rec not in bucket[1]:
+                        bucket[1].append(rec)
+            else:
+                ungrouped.append(rec)
+
+        if sub_buckets:
+            ordered_subs = sorted(
+                sub_buckets.items(),
+                key=lambda kv: (sub_ord.get(kv[0], 999), kv[1][0].lower(), kv[0]),
+            )
+            all_lbl = i18n_t(lang, "finder.all_subcategories")
+            pills = [
+                f'<button type="button" class="saffron-subcat-pill is-active" data-saffron-subcat-pill="all" aria-pressed="true">'
+                f'{_esc_html(all_lbl)} <span class="saffron-subcat-count">{len(recipes)}</span></button>'
+            ]
+            for sk_low, (s_lbl, items) in ordered_subs:
+                pills.append(
+                    f'<button type="button" class="saffron-subcat-pill" data-saffron-subcat-pill="{_esc_html(sk_low)}" aria-pressed="false">'
+                    f'{_esc_html(s_lbl)} <span class="saffron-subcat-count">{len(items)}</span></button>'
+                )
+            self.body.append(
+                f'<div class="saffron-subcat-bar" data-saffron-subcat-bar role="group" aria-label="{_esc_html(translate_enum_value(lang, "courses", target_parent))}">'
+                + "".join(pills)
+                + "</div>\n"
+            )
+            for sk_low, (s_lbl, items) in ordered_subs:
+                self.body.append(
+                    f'<section class="saffron-subcat-section" data-saffron-subcat-section="{_esc_html(sk_low)}">\n'
+                    f'<h2 class="saffron-subcat-heading">{_esc_html(s_lbl)} '
+                    f'<span class="saffron-subcat-count">{len(items)}</span></h2>\n'
+                    f'<div class="saffron-card-grid saffron-cols-{columns}" data-saffron-card-grid>\n'
+                )
+                for rec in items:
+                    self.body.append(_render_recipe_card_preview_html(rec, lang=lang))
+                self.body.append("</div>\n</section>\n")
+            if ungrouped:
+                self.body.append(
+                    f'<section class="saffron-subcat-section" data-saffron-subcat-section="other">\n'
+                    f'<div class="saffron-card-grid saffron-cols-{columns}" data-saffron-card-grid>\n'
+                )
+                for rec in ungrouped:
+                    self.body.append(_render_recipe_card_preview_html(rec, lang=lang))
+                self.body.append("</div>\n</section>\n")
+            self.body.append("</section>\n")
+            raise nodes.SkipNode
 
     self.body.append(f'<div class="saffron-card-grid saffron-cols-{columns}" data-saffron-card-grid>\n')
     for rec in recipes:
@@ -1261,7 +1444,8 @@ def latex_visit_recipe_card_node(self: Any, node: recipe_card_node) -> None:
     title = _esc_latex(title_raw)
     subtitle = _esc_latex(node.get("subtitle") or "")
     summary = _esc_latex(node.get("summary") or "")
-    kicker = _esc_latex(" · ".join(p for p in (node.get("course") or "", node.get("cuisine") or "", node.get("season") or "") if p))
+    courses = _node_courses(node)
+    kicker = _esc_latex(" · ".join(p for p in (*courses, node.get("cuisine") or "", node.get("season") or "") if p))
     rid = re.sub(r"[^a-zA-Z0-9_-]", "-", str(node.get("recipe_id") or "recipe"))
     self.body.append(f"\n\\begin{{saffronRecipeCard}}{{{title}}}{{{kicker}}}\n")
     self.body.append(f"\\label{{recipe:{rid}}}\n")
@@ -1459,7 +1643,7 @@ def latex_visit_recipe_index_node(self: Any, node: recipe_index_node) -> None:
     for rec in recipes:
         rid = re.sub(r"[^a-zA-Z0-9_-]", "-", str(rec.get("id") or "recipe"))
         rtitle = _esc_latex(rec.get("title") or "")
-        course = _esc_latex(rec.get("course") or "")
+        course = _esc_latex(", ".join(_node_courses(rec)))
         tot = _esc_latex(rec.get("total_raw") or "")
         yld = _esc_latex(rec.get("servings_raw") or "")
         self.body.append(f"{rtitle} & {course} & {tot} & {yld} & \\pageref{{recipe:{rid}}} \\\\\n")
@@ -1506,7 +1690,7 @@ def _text_visit_recipe_card(self: Any, node: recipe_card_node) -> None:
             ("Cook", node.get("cook_raw")),
             ("Total", node.get("total_raw")),
             ("Difficulty", node.get("difficulty")),
-            ("Course", node.get("course")),
+            ("Course", ", ".join(_node_courses(node))),
         )
         if v
     ]
@@ -1689,7 +1873,7 @@ def _index_to_standard(node: recipe_index_node) -> list[nodes.Node]:
         rows.append(
             [
                 str(rec.get("title") or ""),
-                str(rec.get("course") or ""),
+                ", ".join(_node_courses(rec)),
                 str(rec.get("cuisine") or ""),
                 str(rec.get("total_raw") or ""),
                 ", ".join(rec.get("diets") or []),
@@ -1713,7 +1897,7 @@ def _build_portable_recipe_children(card: recipe_card_node) -> list[nodes.Node]:
             ("Rest", card.get("rest_raw")),
             ("Total", card.get("total_raw")),
             ("Difficulty", card.get("difficulty")),
-            ("Course", card.get("course")),
+            ("Course", ", ".join(_node_courses(card))),
             ("Cuisine", card.get("cuisine")),
             ("Diet", ", ".join(card.get("diets") or [])),
             (
