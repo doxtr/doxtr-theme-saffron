@@ -2415,3 +2415,139 @@ def test_hierarchical_subcategories_i18n_optgroup_and_grouped_category_page(tmp_
     de_idx = (out_de / "index.html").read_text(encoding="utf-8")
     assert '<optgroup label="Hauptgerichte">' in de_idx
     assert '<option value="mains">Alle Hauptgerichte</option>' in de_idx
+
+
+def test_nutrition_filters_unit_and_sphinx_html(tmp_path: Path) -> None:
+    from doxtr_theme_saffron.nutrition_filters import (
+        compute_nutrition_metrics,
+        matches_nutrition_filters,
+        nutrition_sort_key,
+    )
+
+    chicken = compute_nutrition_metrics(
+        {
+            "per_serving": {"calories": 540, "proteinContent": 44, "carbohydrateContent": 6, "fatContent": 37, "fiberContent": 2},
+            "per_100g": {"calories": 222, "proteinContent": 15.8, "carbohydrateContent": 2.4, "fatContent": 16.5, "fiberContent": 0.4},
+        }
+    )
+    bread = compute_nutrition_metrics(
+        {
+            "per_serving": {"calories": 1764, "proteinContent": 64.9, "carbohydrateContent": 344.1, "fatContent": 8.9, "fiberContent": 27.8},
+            "per_100g": {"calories": 194, "proteinContent": 7.2, "carbohydrateContent": 37.9, "fatContent": 1.0, "fiberContent": 3.1},
+        }
+    )
+    cookies = compute_nutrition_metrics(
+        {
+            "per_serving": {"calories": 201, "proteinContent": 2.0, "carbohydrateContent": 31.0, "fatContent": 7.8, "fiberContent": 0.6},
+            "per_100g": {"calories": 414, "proteinContent": 4.2, "carbohydrateContent": 63.9, "fatContent": 16.1, "fiberContent": 1.2},
+        }
+    )
+    soup = compute_nutrition_metrics(
+        {
+            "per_serving": {"calories": 290, "proteinContent": 6.0, "carbohydrateContent": 31.0, "fatContent": 17.0, "fiberContent": 6.9},
+            "per_100g": {"calories": 65, "proteinContent": 1.4, "carbohydrateContent": 7.3, "fatContent": 3.9, "fiberContent": 1.2},
+        }
+    )
+    missing = compute_nutrition_metrics({})
+
+    assert "high-protein" in chicken["presets"]
+    assert "low-carb" in chicken["presets"]
+    assert "high-protein" not in bread["presets"]
+    assert "high-carb" in bread["presets"]
+    assert "low-fat" in bread["presets"]
+    assert "high-fiber" in bread["presets"]
+    assert "low-calorie" not in cookies["presets"]
+    assert "low-calorie" in soup["presets"]
+    assert "high-fiber" in soup["presets"]
+
+    assert matches_nutrition_filters(chicken, presets=["high-protein", "low-carb"]) is True
+    assert matches_nutrition_filters(bread, presets=["high-protein"]) is False
+    assert matches_nutrition_filters(chicken, basis="100g", min_protein=12, max_carbs=5) is True
+    assert matches_nutrition_filters(missing, basis="serving", max_calories=500) is False
+
+    # Missing always sorts last in both directions; chicken beats bread on protein_desc
+    assert nutrition_sort_key(chicken, "protein_desc") < nutrition_sort_key(bread, "protein_desc")
+    assert nutrition_sort_key(bread, "protein_desc") < nutrition_sort_key(missing, "protein_desc")
+    assert nutrition_sort_key(chicken, "protein_asc") < nutrition_sort_key(missing, "protein_asc")
+    assert nutrition_sort_key(soup, "calories_asc") < nutrition_sort_key(cookies, "calories_asc")
+    assert nutrition_sort_key(cookies, "calories_asc") < nutrition_sort_key(missing, "calories_asc")
+
+    # End-to-end Sphinx build checks enriched catalog.json, mixed-unit scaling & finder markup
+    src = tmp_path / "src_nutr"
+    src.mkdir()
+    (src / "conf.py").write_text(
+        'project = "Nutr Test"\nextensions = ["doxtr_theme_saffron"]\n'
+        'doxtr_theme_saffron_export_catalog_api = True\n',
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text(
+        "Nutr Test\n=========\n\n.. toctree::\n   :hidden:\n\n   chicken\n   bread\n\n.. recipe-index::\n   :title: Explore\n",
+        encoding="utf-8",
+    )
+    (src / "chicken.jsonld").write_text(
+        json.dumps(
+            {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "identifier": "roast-chicken",
+                "name": "Roast Chicken",
+                "recipeCategory": "Mains / Meat & Poultry",
+                "recipeYield": "4 servings",
+                "recipeIngredient": ["1 kg chicken breast", "15 ml olive oil"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "Roast."}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    # Mixed manual/auto unit fixture (slice kcal declared vs 2 loaves recipeYield)
+    (src / "bread.jsonld").write_text(
+        json.dumps(
+            {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "identifier": "sourdough-test",
+                "name": "Sourdough Loaf",
+                "recipeCategory": "Bread & Baking / Sourdough & Hearth Breads",
+                "recipeYield": "2 loaves",
+                "recipeIngredient": ["1 kg bread flour", "700 ml water", "20 g salt"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "Bake."}],
+                "nutrition": {
+                    "@type": "NutritionInformation",
+                    "calories": "195 kcal",
+                    "proteinContent": "7 g",
+                    "carbohydrateContent": "39 g",
+                    "fatContent": "1 g",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    out_dir = tmp_path / "html_nutr"
+    Sphinx(src, src, out_dir, tmp_path / "dt_nutr", buildername="html").build(force_all=True)
+    html = (out_dir / "index.html").read_text(encoding="utf-8")
+    assert "saffron-finder-nutrition" in html
+    assert "data-saffron-filter-nutrition=\"high-protein\"" in html
+    assert "saffron-finder-nutr-custom" in html
+    assert '<optgroup label="Nutrition">' in html
+    assert 'value="protein_desc"' in html
+    assert "data-protein-pct=" in html
+    assert "data-nutrition-presets=" in html
+    assert "saffron-card-macros" in html
+
+    catalog = json.loads((out_dir / "api" / "v1" / "catalog.json").read_text(encoding="utf-8"))
+    by_id = {r["id"]: r for r in catalog["recipes"]}
+    ch_sum = by_id["roast-chicken"]["nutrition_summary"]
+    assert ch_sum["per_100g"]["proteinContent"] > 15
+    assert "high-protein" in ch_sum["presets"]
+    assert "low-carb" in ch_sum["presets"]
+    assert ch_sum["macro_pct"]["protein"] >= 50
+
+    br_sum = by_id["sourdough-test"]["nutrition_summary"]
+    assert br_sum["per_100g"]["carbohydrateContent"] > 30
+    assert br_sum["per_serving"]["calories"] == 195
+    # Backfilled fiber must be scaled down to slice magnitude, not full-loaf ~20g
+    assert br_sum["per_serving"]["fiberContent"] < 5.0
+    assert "high-protein" not in br_sum["presets"]
+    assert "high-carb" in br_sum["presets"]
+

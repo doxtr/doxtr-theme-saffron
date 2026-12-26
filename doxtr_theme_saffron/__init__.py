@@ -31,6 +31,15 @@ from .nutrition_db import (
     compute_recipe_nutrition_from_ingredients,
     load_bundled_ingredients,
 )
+from .nutrition_filters import (
+    NUTRITION_PRESETS,
+    NUTRITION_PRESET_KEYS,
+    NUTRITION_SORT_MODES,
+    active_macro_for_state,
+    compute_nutrition_metrics,
+    matches_nutrition_filters,
+    nutrition_sort_key,
+)
 from .schema_recipe import (
     CANONICAL_CATEGORY_TREE,
     SCHEMA_ORG_RECIPE_URL,
@@ -44,7 +53,7 @@ from .schema_recipe import (
     split_category_path,
 )
 
-__version__ = "0.11.1"
+__version__ = "0.12.0"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = PACKAGE_DIR / "assets"
@@ -719,9 +728,16 @@ __all__ = [
     "saffron_to_schema_jsonld",
     "serialize_schema_rdf",
     "DEFAULT_NUTRITION_FIELDS",
+    "NUTRITION_PRESETS",
+    "NUTRITION_PRESET_KEYS",
+    "NUTRITION_SORT_MODES",
     "NutritionLookupEngine",
+    "active_macro_for_state",
+    "compute_nutrition_metrics",
     "compute_recipe_nutrition_from_ingredients",
     "load_bundled_ingredients",
+    "matches_nutrition_filters",
+    "nutrition_sort_key",
     "collect_all_recipes",
     "JsonLdRecipeParser",
     "find_rst_referenced_jsonld",

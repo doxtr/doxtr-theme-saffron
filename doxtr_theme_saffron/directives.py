@@ -28,6 +28,7 @@ from .nutrition_db import (
     NutritionLookupEngine,
     compute_recipe_nutrition_from_ingredients,
 )
+from .nutrition_filters import compute_nutrition_metrics
 from .quantities import (
     ParsedIngredient,
     canonical_unit,
@@ -523,12 +524,21 @@ def _build_nutrition_summary(
         "sugarContent",
     )
     per_serving: dict[str, float] = {}
+    per_100g: dict[str, float] = {}
     total: dict[str, float] = {}
+    total_weight_g: float | None = None
+    serving_weight_g: float | None = None
     if isinstance(primary_profile, dict):
         for item in primary_profile.get("nutrients_per_serving") or ():
             if isinstance(item, dict) and item.get("key") in keys:
                 try:
                     per_serving[str(item["key"])] = round(float(item["value"]), 2)
+                except (TypeError, ValueError):
+                    pass
+        for item in primary_profile.get("nutrients_per_100g") or ():
+            if isinstance(item, dict) and item.get("key") in keys:
+                try:
+                    per_100g[str(item["key"])] = round(float(item["value"]), 2)
                 except (TypeError, ValueError):
                     pass
         for item in primary_profile.get("nutrients_total") or ():
@@ -537,6 +547,16 @@ def _build_nutrition_summary(
                     total[str(item["key"])] = round(float(item["value"]), 2)
                 except (TypeError, ValueError):
                     pass
+        if primary_profile.get("total_weight_g") is not None:
+            try:
+                total_weight_g = round(float(primary_profile["total_weight_g"]), 2)
+            except (TypeError, ValueError):
+                pass
+        if primary_profile.get("serving_weight_g") is not None:
+            try:
+                serving_weight_g = round(float(primary_profile["serving_weight_g"]), 2)
+            except (TypeError, ValueError):
+                pass
 
     if not per_serving and isinstance(base_schema, dict):
         raw_nutr = base_schema.get("nutrition")
@@ -553,12 +573,35 @@ def _build_nutrition_summary(
                         total[k] = round(val * base_servings, 2)
 
     if isinstance(fallback_profile, dict):
+        fb_scale = 1.0
+        manual_cal = per_serving.get("calories")
+        fb_cal: float | None = None
+        for item in fallback_profile.get("nutrients_per_serving") or ():
+            if isinstance(item, dict) and item.get("key") == "calories":
+                try:
+                    fb_cal = float(item["value"])
+                except (TypeError, ValueError):
+                    fb_cal = None
+                break
+        if manual_cal and manual_cal > 0 and fb_cal and fb_cal > 0:
+            ratio = manual_cal / fb_cal
+            if 0.02 <= ratio <= 20.0 and abs(ratio - 1.0) > 0.25:
+                fb_scale = ratio
+
         for item in fallback_profile.get("nutrients_per_serving") or ():
             if isinstance(item, dict) and item.get("key") in keys:
                 k = str(item["key"])
                 if k not in per_serving:
                     try:
-                        per_serving[k] = round(float(item["value"]), 2)
+                        per_serving[k] = round(float(item["value"]) * fb_scale, 2)
+                    except (TypeError, ValueError):
+                        pass
+        for item in fallback_profile.get("nutrients_per_100g") or ():
+            if isinstance(item, dict) and item.get("key") in keys:
+                k = str(item["key"])
+                if k not in per_100g:
+                    try:
+                        per_100g[k] = round(float(item["value"]), 2)
                     except (TypeError, ValueError):
                         pass
         for item in fallback_profile.get("nutrients_total") or ():
@@ -569,19 +612,39 @@ def _build_nutrition_summary(
                         total[k] = round(float(item["value"]), 2)
                     except (TypeError, ValueError):
                         pass
+        if total_weight_g is None and fallback_profile.get("total_weight_g") is not None:
+            try:
+                total_weight_g = round(float(fallback_profile["total_weight_g"]), 2)
+            except (TypeError, ValueError):
+                pass
+        if serving_weight_g is None and fallback_profile.get("serving_weight_g") is not None:
+            try:
+                serving_weight_g = round(float(fallback_profile["serving_weight_g"]), 2)
+            except (TypeError, ValueError):
+                pass
 
     if base_servings > 0:
         for k, v in per_serving.items():
             if k not in total:
                 total[k] = round(v * base_servings, 2)
 
-    return {
+    summary: dict[str, Any] = {
         "base_servings": float(base_servings),
         "yield_unit": str(yield_unit or "servings"),
-        "has_nutrition": bool(per_serving),
+        "has_nutrition": bool(per_serving or per_100g),
         "per_serving": per_serving,
+        "per_100g": per_100g,
         "total": total,
     }
+    if total_weight_g is not None:
+        summary["total_weight_g"] = total_weight_g
+    if serving_weight_g is not None:
+        summary["serving_weight_g"] = serving_weight_g
+    metrics = compute_nutrition_metrics(summary)
+    summary["macro_pct"] = metrics["macro_pct"]
+    summary["fiber_per_100kcal"] = metrics["fiber_per_100kcal"]
+    summary["presets"] = metrics["presets"]
+    return summary
 
 
 def finalize_recipe_card(

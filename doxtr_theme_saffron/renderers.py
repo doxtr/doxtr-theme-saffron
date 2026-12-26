@@ -23,6 +23,7 @@ from sphinx.transforms.post_transforms import SphinxPostTransform
 from sphinx.writers.latex import LaTeXTranslator
 
 from .allergens import ALLERGEN_CATALOG, ALLERGEN_LABELS
+from .nutrition_filters import NUTRITION_PRESETS, compute_nutrition_metrics
 from .i18n import (
     fold_text,
     get_allergen_labels,
@@ -1079,16 +1080,50 @@ def _render_recipe_card_preview_html(rec: dict[str, Any], *, lang: str = "en") -
     if rating is not None:
         meta_bits.append(f"★ {float(rating):.1f}")
     nutr_sum = rec.get("nutrition_summary") or {}
-    per_serv_kcal = (nutr_sum.get("per_serving") or {}).get("calories")
+    nutr_metrics = compute_nutrition_metrics(nutr_sum)
+    ps_m = nutr_metrics["per_serving"]
+    p100_m = nutr_metrics["per_100g"]
+    pct_m = nutr_metrics["macro_pct"]
+
+    def _fmt_attr_num(val: float | None) -> str:
+        if val is None:
+            return ""
+        if abs(val - round(val)) < 1e-6:
+            return str(int(round(val)))
+        return f"{val:.1f}"
+
     kcal_attr = ""
-    if per_serv_kcal is not None:
-        try:
-            kcal_int = int(round(float(per_serv_kcal)))
-            if kcal_int > 0:
-                kcal_attr = str(kcal_int)
-                meta_bits.append(f"{kcal_int} kcal")
-        except (TypeError, ValueError):
-            pass
+    if ps_m.get("calories") is not None and ps_m["calories"] > 0:
+        kcal_int = int(round(ps_m["calories"]))
+        if kcal_int > 0:
+            kcal_attr = str(kcal_int)
+            meta_bits.append(f'<span class="saffron-meta-kcal" data-saffron-macro="calories">{kcal_int} kcal</span>')
+
+    macro_chips: list[str] = []
+    macro_defs = (
+        ("protein", i18n_t(lang, "finder.macro_protein_short"), ps_m.get("protein"), p100_m.get("protein"), pct_m.get("protein")),
+        ("carbs", i18n_t(lang, "finder.macro_carbs_short"), ps_m.get("carbs"), p100_m.get("carbs"), pct_m.get("carbs")),
+        ("fat", i18n_t(lang, "finder.macro_fat_short"), ps_m.get("fat"), p100_m.get("fat"), pct_m.get("fat")),
+        ("fiber", i18n_t(lang, "finder.macro_fiber_short"), ps_m.get("fiber"), p100_m.get("fiber"), None),
+    )
+    for m_key, m_short, m_srv, m_100, m_pct in macro_defs:
+        if m_srv is None and m_100 is None:
+            continue
+        disp_val = m_srv if m_srv is not None else m_100
+        pct_html = f" <em>{int(round(m_pct))}%</em>" if m_pct is not None else ""
+        tip_parts = []
+        if m_srv is not None:
+            tip_parts.append(f"{_fmt_attr_num(m_srv)} g/srv")
+        if m_pct is not None:
+            tip_parts.append(f"{_fmt_attr_num(m_pct)}% kcal")
+        if m_100 is not None:
+            tip_parts.append(f"{_fmt_attr_num(m_100)} g/100g")
+        tip_attr = _esc_html(" · ".join(tip_parts))
+        macro_chips.append(
+            f'<span class="saffron-macro-chip" data-saffron-macro="{m_key}" title="{tip_attr}">'
+            f'{_esc_html(m_short)} {_fmt_attr_num(disp_val)}g{pct_html}</span>'
+        )
+    macros_html = f'<div class="saffron-card-macros" aria-label="{_esc_html(i18n_t(lang, "recipe.nutrition"))}">{"".join(macro_chips)}</div>' if macro_chips else ""
 
     rid_esc = _esc_html(rec.get("id") or "")
     return (
@@ -1108,6 +1143,20 @@ def _render_recipe_card_preview_html(rec: dict[str, Any], *, lang: str = "en") -
         f'data-tags="{_esc_html("|".join(t.lower() for t in tags))}" '
         f'data-ingredients="{_esc_html("|".join(i.lower() for i in ing_names))}" '
         f'data-calories="{kcal_attr}" '
+        f'data-protein="{_fmt_attr_num(ps_m.get("protein"))}" '
+        f'data-carbs="{_fmt_attr_num(ps_m.get("carbs"))}" '
+        f'data-fat="{_fmt_attr_num(ps_m.get("fat"))}" '
+        f'data-fiber="{_fmt_attr_num(ps_m.get("fiber"))}" '
+        f'data-kcal-100g="{_fmt_attr_num(p100_m.get("calories"))}" '
+        f'data-protein-100g="{_fmt_attr_num(p100_m.get("protein"))}" '
+        f'data-carbs-100g="{_fmt_attr_num(p100_m.get("carbs"))}" '
+        f'data-fat-100g="{_fmt_attr_num(p100_m.get("fat"))}" '
+        f'data-fiber-100g="{_fmt_attr_num(p100_m.get("fiber"))}" '
+        f'data-protein-pct="{_fmt_attr_num(pct_m.get("protein"))}" '
+        f'data-carbs-pct="{_fmt_attr_num(pct_m.get("carbs"))}" '
+        f'data-fat-pct="{_fmt_attr_num(pct_m.get("fat"))}" '
+        f'data-fiber-100kcal="{_fmt_attr_num(nutr_metrics.get("fiber_per_100kcal"))}" '
+        f'data-nutrition-presets="{_esc_html("|".join(nutr_metrics["presets"]))}" '
         f'data-total-min="{total_min if total_min is not None else ""}" '
         f'data-date="{_esc_html(rec.get("date") or "")}" '
         f'data-rating="{rating if rating is not None else ""}">'
@@ -1118,6 +1167,7 @@ def _render_recipe_card_preview_html(rec: dict[str, Any], *, lang: str = "en") -
         f'<h3 class="saffron-card-title">{title}{loc_html}</h3>'
         f"{summary_html}"
         f"{badges_html}"
+        f"{macros_html}"
         f'<div class="saffron-card-meta">{" · ".join(meta_bits)}</div>'
         f"</div></a>"
         f'<button type="button" class="saffron-card-plan-btn" data-saffron-plan-add-card="{rid_esc}" title="{_esc_html(i18n_t(lang, "finder.add_to_plan"))}" aria-label="{_esc_html(i18n_t(lang, "finder.add_to_plan"))}">{_esc_html(i18n_t(lang, "recipe.add_plan"))}</button>'
@@ -1252,6 +1302,64 @@ def html_visit_recipe_index_node(self: Any, node: recipe_index_node) -> None:
             f'{_esc_html(i18n_t(lang, "finder.no_allergen", label=alg_labels.get(item["key"], item["label"])))}</button>'
             for item in ALLERGEN_CATALOG
         )
+        nutr_pills = "".join(
+            f'<button type="button" class="saffron-filter-pill saffron-nutr-pill" '
+            f'data-saffron-filter-nutrition="{_esc_html(p["key"])}" aria-pressed="false" '
+            f'title="{_esc_html(i18n_t(lang, p["tip_key"]))}">'
+            f'{_esc_html(i18n_t(lang, p["label_key"]))}</button>'
+            for p in NUTRITION_PRESETS
+        )
+        sort_opts_html = (
+            f'<optgroup label="{_esc_html(i18n_t(lang, "finder.sort_group_general"))}">'
+            f'<option value="default">{_esc_html(i18n_t(lang, "finder.sort_default"))}</option>'
+            f'<option value="time">{_esc_html(i18n_t(lang, "finder.sort_time"))}</option>'
+            f'<option value="title">{_esc_html(i18n_t(lang, "finder.sort_title"))}</option>'
+            f'<option value="date">{_esc_html(i18n_t(lang, "finder.sort_date"))}</option>'
+            f'<option value="rating">{_esc_html(i18n_t(lang, "finder.sort_rating"))}</option>'
+            '</optgroup>'
+            f'<optgroup label="{_esc_html(i18n_t(lang, "finder.sort_group_nutrition"))}">'
+            f'<option value="protein_desc">{_esc_html(i18n_t(lang, "finder.sort_protein_desc"))}</option>'
+            f'<option value="protein_asc">{_esc_html(i18n_t(lang, "finder.sort_protein_asc"))}</option>'
+            f'<option value="carbs_asc">{_esc_html(i18n_t(lang, "finder.sort_carbs_asc"))}</option>'
+            f'<option value="carbs_desc">{_esc_html(i18n_t(lang, "finder.sort_carbs_desc"))}</option>'
+            f'<option value="calories_asc">{_esc_html(i18n_t(lang, "finder.sort_calories_asc"))}</option>'
+            f'<option value="calories_desc">{_esc_html(i18n_t(lang, "finder.sort_calories_desc"))}</option>'
+            f'<option value="fat_asc">{_esc_html(i18n_t(lang, "finder.sort_fat_asc"))}</option>'
+            f'<option value="fat_desc">{_esc_html(i18n_t(lang, "finder.sort_fat_desc"))}</option>'
+            f'<option value="fiber_desc">{_esc_html(i18n_t(lang, "finder.sort_fiber_desc"))}</option>'
+            '</optgroup>'
+        )
+        nutr_custom_html = (
+            '  <details class="saffron-finder-nutr-custom" data-saffron-nutr-details>\n'
+            f'    <summary>{_esc_html(i18n_t(lang, "finder.nutr_custom_toggle"))}</summary>\n'
+            '    <div class="saffron-nutr-custom-grid">\n'
+            '      <label class="saffron-nutr-field">'
+            f'<span>{_esc_html(i18n_t(lang, "finder.nutr_basis"))}</span>'
+            '<select class="saffron-finder-select" data-saffron-nutr-basis>'
+            f'<option value="serving">{_esc_html(i18n_t(lang, "finder.nutr_basis_serving"))}</option>'
+            f'<option value="100g">{_esc_html(i18n_t(lang, "finder.nutr_basis_100g"))}</option>'
+            '</select></label>\n'
+            '      <label class="saffron-nutr-field">'
+            f'<span>{_esc_html(i18n_t(lang, "finder.nutr_min_protein"))}</span>'
+            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-min-protein placeholder="g" /></label>\n'
+            '      <label class="saffron-nutr-field">'
+            f'<span>{_esc_html(i18n_t(lang, "finder.nutr_max_carbs"))}</span>'
+            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-max-carbs placeholder="g" /></label>\n'
+            '      <label class="saffron-nutr-field">'
+            f'<span>{_esc_html(i18n_t(lang, "finder.nutr_min_carbs"))}</span>'
+            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-min-carbs placeholder="g" /></label>\n'
+            '      <label class="saffron-nutr-field">'
+            f'<span>{_esc_html(i18n_t(lang, "finder.nutr_max_calories"))}</span>'
+            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-max-calories placeholder="kcal" /></label>\n'
+            '      <label class="saffron-nutr-field">'
+            f'<span>{_esc_html(i18n_t(lang, "finder.nutr_max_fat"))}</span>'
+            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-max-fat placeholder="g" /></label>\n'
+            '      <label class="saffron-nutr-field">'
+            f'<span>{_esc_html(i18n_t(lang, "finder.nutr_min_fiber"))}</span>'
+            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-min-fiber placeholder="g" /></label>\n'
+            '    </div>\n'
+            '  </details>\n'
+        )
         self.body.append(
             '<div class="saffron-finder-panel">\n'
             '  <div class="saffron-finder-search-row">\n'
@@ -1276,11 +1384,11 @@ def html_visit_recipe_index_node(self: Any, node: recipe_index_node) -> None:
             f'    <select class="saffron-finder-select" data-saffron-filter-difficulty aria-label="{_esc_html(i18n_t(lang, "finder.any_level"))}"><option value="">{_esc_html(i18n_t(lang, "finder.any_level"))}</option>{diff_opts}</select>\n'
             f'    <select class="saffron-finder-select" data-saffron-filter-cuisine aria-label="{_esc_html(i18n_t(lang, "finder.all_cuisines"))}"><option value="">{_esc_html(i18n_t(lang, "finder.all_cuisines"))}</option>{cuisine_opts}</select>\n'
             f'    <select class="saffron-finder-select" data-saffron-filter-season aria-label="{_esc_html(i18n_t(lang, "finder.all_seasons"))}"><option value="">{_esc_html(i18n_t(lang, "finder.all_seasons"))}</option>{season_opts}</select>\n'
-            f'    <select class="saffron-finder-select" data-saffron-finder-sort aria-label="Sort recipes">'
-            f'<option value="default">{_esc_html(i18n_t(lang, "finder.sort_default"))}</option><option value="time">{_esc_html(i18n_t(lang, "finder.sort_time"))}</option><option value="title">{_esc_html(i18n_t(lang, "finder.sort_title"))}</option><option value="date">{_esc_html(i18n_t(lang, "finder.sort_date"))}</option><option value="rating">{_esc_html(i18n_t(lang, "finder.sort_rating"))}</option>'
-            '</select>\n'
+            f'    <select class="saffron-finder-select" data-saffron-finder-sort aria-label="Sort recipes">{sort_opts_html}</select>\n'
             '  </div>\n'
             + (f'  <div class="saffron-finder-diets" role="group" aria-label="Diet"><span class="saffron-finder-row-label">{_esc_html(i18n_t(lang, "finder.diet"))}</span>{diet_pills}</div>\n' if diet_pills else "")
+            + f'  <div class="saffron-finder-nutrition" role="group" aria-label="{_esc_html(i18n_t(lang, "finder.nutrition"))}"><span class="saffron-finder-row-label">{_esc_html(i18n_t(lang, "finder.nutrition"))}</span>{nutr_pills}</div>\n'
+            + nutr_custom_html
             + f'  <div class="saffron-finder-avoid" role="group" aria-label="Avoid"><span class="saffron-finder-row-label">{_esc_html(i18n_t(lang, "finder.avoid"))}</span>{avoid_pills}</div>\n'
             + (f'  <div class="saffron-finder-pantry" role="group" aria-label="Pantry"><span class="saffron-finder-row-label">{_esc_html(i18n_t(lang, "finder.pantry"))}</span>{ing_chips}</div>\n' if ing_chips else "")
             + '  <div class="saffron-finder-footer">\n'
