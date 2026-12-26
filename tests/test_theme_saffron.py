@@ -2419,10 +2419,13 @@ def test_hierarchical_subcategories_i18n_optgroup_and_grouped_category_page(tmp_
 
 def test_nutrition_filters_unit_and_sphinx_html(tmp_path: Path) -> None:
     from doxtr_theme_saffron.nutrition_filters import (
+        DEFAULT_NUTRITION_BASIS,
         compute_nutrition_metrics,
         matches_nutrition_filters,
         nutrition_sort_key,
     )
+
+    assert DEFAULT_NUTRITION_BASIS == "100g"
 
     chicken = compute_nutrition_metrics(
         {
@@ -2448,6 +2451,17 @@ def test_nutrition_filters_unit_and_sphinx_html(tmp_path: Path) -> None:
             "per_100g": {"calories": 65, "proteinContent": 1.4, "carbohydrateContent": 7.3, "fatContent": 3.9, "fiberContent": 1.2},
         }
     )
+    watery_protein = compute_nutrition_metrics(
+        {
+            "per_serving": {"calories": 460, "proteinContent": 21.0, "carbohydrateContent": 48.0, "fatContent": 24.0, "fiberContent": 8.0},
+            "per_100g": {"calories": 127.4, "proteinContent": 6.4, "carbohydrateContent": 12.0, "fatContent": 6.6, "fiberContent": 2.4},
+        }
+    )
+    legacy_srv_only = compute_nutrition_metrics(
+        {
+            "per_serving": {"calories": 350, "proteinContent": 30.0, "carbohydrateContent": 10.0, "fatContent": 20.0, "fiberContent": 6.0},
+        }
+    )
     missing = compute_nutrition_metrics({})
 
     assert "high-protein" in chicken["presets"]
@@ -2456,19 +2470,34 @@ def test_nutrition_filters_unit_and_sphinx_html(tmp_path: Path) -> None:
     assert "high-carb" in bread["presets"]
     assert "low-fat" in bread["presets"]
     assert "high-fiber" in bread["presets"]
+    assert "high-carb" in cookies["presets"]
     assert "low-calorie" not in cookies["presets"]
     assert "low-calorie" in soup["presets"]
-    assert "high-fiber" in soup["presets"]
+    assert "low-carb" in soup["presets"]
+    assert "high-fiber" not in soup["presets"]
+    # Watery dish with 20% kcal from protein but only 6.4 g/100g must NOT be high-protein
+    assert "high-protein" not in watery_protein["presets"]
+    assert "high-fiber" not in watery_protein["presets"]
+    # Legacy per-serving-only recipe falls back cleanly to macro % / serving rules
+    assert "high-protein" in legacy_srv_only["presets"]
+    assert "low-carb" in legacy_srv_only["presets"]
 
     assert matches_nutrition_filters(chicken, presets=["high-protein", "low-carb"]) is True
     assert matches_nutrition_filters(bread, presets=["high-protein"]) is False
+    # Default basis is per-100g so bread (64.9 g/srv, 7.2 g/100g) does NOT match min_protein=10
+    assert matches_nutrition_filters(bread, min_protein=10) is False
+    assert matches_nutrition_filters(chicken, min_protein=10) is True
+    assert matches_nutrition_filters(bread, basis="serving", min_protein=50) is True
     assert matches_nutrition_filters(chicken, basis="100g", min_protein=12, max_carbs=5) is True
     assert matches_nutrition_filters(missing, basis="serving", max_calories=500) is False
 
-    # Missing always sorts last in both directions; chicken beats bread on protein_desc
+    # Per-100g sorting; fallback ranks after per-100g; missing always sorts last
     assert nutrition_sort_key(chicken, "protein_desc") < nutrition_sort_key(bread, "protein_desc")
-    assert nutrition_sort_key(bread, "protein_desc") < nutrition_sort_key(missing, "protein_desc")
-    assert nutrition_sort_key(chicken, "protein_asc") < nutrition_sort_key(missing, "protein_asc")
+    assert nutrition_sort_key(bread, "protein_desc") < nutrition_sort_key(legacy_srv_only, "protein_desc")
+    assert nutrition_sort_key(legacy_srv_only, "protein_desc") < nutrition_sort_key(missing, "protein_desc")
+    assert nutrition_sort_key(soup, "protein_asc") < nutrition_sort_key(cookies, "protein_asc")
+    assert nutrition_sort_key(cookies, "protein_asc") < nutrition_sort_key(missing, "protein_asc")
+    assert nutrition_sort_key(cookies, "carbs_desc") < nutrition_sort_key(bread, "carbs_desc")
     assert nutrition_sort_key(soup, "calories_asc") < nutrition_sort_key(cookies, "calories_asc")
     assert nutrition_sort_key(cookies, "calories_asc") < nutrition_sort_key(missing, "calories_asc")
 
@@ -2529,11 +2558,15 @@ def test_nutrition_filters_unit_and_sphinx_html(tmp_path: Path) -> None:
     assert "saffron-finder-nutrition" in html
     assert "data-saffron-filter-nutrition=\"high-protein\"" in html
     assert "saffron-finder-nutr-custom" in html
-    assert '<optgroup label="Nutrition">' in html
+    assert '<optgroup label="Nutrition (per 100 g)">' in html
+    assert '<option value="100g" selected>' in html
     assert 'value="protein_desc"' in html
     assert "data-protein-pct=" in html
     assert "data-nutrition-presets=" in html
     assert "saffron-card-macros" in html
+    assert "kcal/100g" in html
+    assert "saffron-macro-basis" in html
+    assert ">/100g<" in html
 
     catalog = json.loads((out_dir / "api" / "v1" / "catalog.json").read_text(encoding="utf-8"))
     by_id = {r["id"]: r for r in catalog["recipes"]}

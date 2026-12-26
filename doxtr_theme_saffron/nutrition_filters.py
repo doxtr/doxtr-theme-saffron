@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
+DEFAULT_NUTRITION_BASIS: str = "100g"
+
 NUTRITION_PRESETS: tuple[dict[str, str], ...] = (
     {
         "key": "high-protein",
@@ -152,27 +154,20 @@ def compute_nutrition_metrics(summary: dict[str, Any] | None) -> dict[str, Any]:
     fib_100 = per_100g["fiber"]
 
     presets: list[str] = []
-    # Serving-size-invariant rules so whole bread loaves don't read as "high protein"
-    # and single cookies don't read as "low calorie".
-    if (p_pct is not None and p_pct >= 20.0) or (
-        p_100 is not None and p_100 >= 10.0 and p_pct is not None and p_pct >= 18.0
-    ):
+    # Evaluate presets strictly on per-100g values when present so whole loaves,
+    # single cookies, and plated meals are directly comparable. Fall back to
+    # macro energy % / per-serving values only when a per-100g nutrient is absent.
+    if (p_100 >= 10.0) if p_100 is not None else (p_pct is not None and p_pct >= 20.0):
         presets.append("high-protein")
-    if (c_pct is not None and c_pct <= 20.0) or (
-        c_100 is not None and c_100 <= 10.0 and c_pct is not None and c_pct <= 25.0
-    ):
+    if (c_100 <= 10.0) if c_100 is not None else (c_pct is not None and c_pct <= 20.0):
         presets.append("low-carb")
-    if c_pct is not None and c_pct >= 50.0:
+    if (c_100 >= 25.0) if c_100 is not None else (c_pct is not None and c_pct >= 50.0):
         presets.append("high-carb")
-    if (f_pct is not None and f_pct <= 25.0) or (f_100 is not None and f_100 <= 3.0):
+    if (f_100 <= 3.0) if f_100 is not None else (f_pct is not None and f_pct <= 25.0):
         presets.append("low-fat")
-    if (cal_100 is not None and cal_100 <= 130.0) or (
-        cal_srv is not None and cal_srv <= 400.0 and (cal_100 is None or cal_100 <= 200.0)
-    ):
+    if (cal_100 <= 130.0) if cal_100 is not None else (cal_srv is not None and cal_srv <= 400.0):
         presets.append("low-calorie")
-    if (fib_100 is not None and fib_100 >= 3.0) or (
-        fiber_per_100kcal is not None and fiber_per_100kcal >= 1.5
-    ):
+    if (fib_100 >= 3.0) if fib_100 is not None else (fiber_per_100kcal is not None and fiber_per_100kcal >= 1.5):
         presets.append("high-fiber")
 
     has_nutrition = any(v is not None for v in per_serving.values()) or any(
@@ -192,7 +187,7 @@ def matches_nutrition_filters(
     metrics: dict[str, Any] | None,
     *,
     presets: Iterable[str] = (),
-    basis: str = "serving",
+    basis: str = DEFAULT_NUTRITION_BASIS,
     min_protein: float | None = None,
     max_protein: float | None = None,
     min_carbs: float | None = None,
@@ -211,7 +206,7 @@ def matches_nutrition_filters(
             if pk not in have:
                 return False
 
-    bucket_key = "per_100g" if str(basis or "serving").strip().lower() == "100g" else "per_serving"
+    bucket_key = "per_serving" if str(basis or DEFAULT_NUTRITION_BASIS).strip().lower() == "serving" else "per_100g"
     vals = m.get(bucket_key) if isinstance(m.get(bucket_key), dict) else {}
 
     checks = (
@@ -242,49 +237,49 @@ def _first_present(*vals: float | None) -> float | None:
 
 
 def nutrition_sort_key(metrics: dict[str, Any] | None, sort_mode: str) -> tuple[int, float, float]:
-    """Return ``(missing_rank, primary, tiebreak)``; missing values always sort last."""
+    """Return ``(rank, primary, tiebreak)``; rank 0 = per-100g, 1 = fallback, 2 = missing."""
     m = metrics if isinstance(metrics, dict) else {}
     ps = m.get("per_serving") if isinstance(m.get("per_serving"), dict) else {}
     p100 = m.get("per_100g") if isinstance(m.get("per_100g"), dict) else {}
     mp = m.get("macro_pct") if isinstance(m.get("macro_pct"), dict) else {}
     mode = str(sort_mode or "").strip().lower()
 
-    if mode == "protein_desc":
-        prim = mp.get("protein")
-        tb = _first_present(p100.get("protein"), ps.get("protein")) or 0.0
-        return (1, 0.0, 0.0) if prim is None else (0, -float(prim), -float(tb))
-    if mode == "protein_asc":
-        prim = mp.get("protein")
-        tb = _first_present(p100.get("protein"), ps.get("protein")) or 0.0
-        return (1, 0.0, 0.0) if prim is None else (0, float(prim), float(tb))
-    if mode == "carbs_asc":
-        prim = mp.get("carbs")
-        tb = _first_present(p100.get("carbs"), ps.get("carbs")) or 0.0
-        return (1, 0.0, 0.0) if prim is None else (0, float(prim), float(tb))
-    if mode == "carbs_desc":
-        prim = mp.get("carbs")
-        tb = _first_present(p100.get("carbs"), ps.get("carbs")) or 0.0
-        return (1, 0.0, 0.0) if prim is None else (0, -float(prim), -float(tb))
-    if mode == "fat_asc":
-        prim = mp.get("fat")
-        tb = _first_present(p100.get("fat"), ps.get("fat")) or 0.0
-        return (1, 0.0, 0.0) if prim is None else (0, float(prim), float(tb))
-    if mode == "fat_desc":
-        prim = mp.get("fat")
-        tb = _first_present(p100.get("fat"), ps.get("fat")) or 0.0
-        return (1, 0.0, 0.0) if prim is None else (0, -float(prim), -float(tb))
-    if mode == "calories_asc":
-        prim = _first_present(p100.get("calories"), ps.get("calories"))
-        tb = ps.get("calories") or 0.0
-        return (1, 0.0, 0.0) if prim is None else (0, float(prim), float(tb))
-    if mode == "calories_desc":
-        prim = _first_present(p100.get("calories"), ps.get("calories"))
-        tb = ps.get("calories") or 0.0
-        return (1, 0.0, 0.0) if prim is None else (0, -float(prim), -float(tb))
+    if mode in ("protein_desc", "protein_asc"):
+        sign = -1.0 if mode.endswith("_desc") else 1.0
+        if p100.get("protein") is not None:
+            return (0, sign * float(p100["protein"]), sign * float(mp.get("protein") or 0.0))
+        if mp.get("protein") is not None:
+            return (1, sign * float(mp["protein"]), sign * float(ps.get("protein") or 0.0))
+        return (2, 0.0, 0.0)
+    if mode in ("carbs_asc", "carbs_desc"):
+        sign = -1.0 if mode.endswith("_desc") else 1.0
+        if p100.get("carbs") is not None:
+            return (0, sign * float(p100["carbs"]), sign * float(mp.get("carbs") or 0.0))
+        if mp.get("carbs") is not None:
+            return (1, sign * float(mp["carbs"]), sign * float(ps.get("carbs") or 0.0))
+        return (2, 0.0, 0.0)
+    if mode in ("fat_asc", "fat_desc"):
+        sign = -1.0 if mode.endswith("_desc") else 1.0
+        if p100.get("fat") is not None:
+            return (0, sign * float(p100["fat"]), sign * float(mp.get("fat") or 0.0))
+        if mp.get("fat") is not None:
+            return (1, sign * float(mp["fat"]), sign * float(ps.get("fat") or 0.0))
+        return (2, 0.0, 0.0)
+    if mode in ("calories_asc", "calories_desc"):
+        sign = -1.0 if mode.endswith("_desc") else 1.0
+        if p100.get("calories") is not None:
+            return (0, sign * float(p100["calories"]), sign * float(ps.get("calories") or 0.0))
+        if ps.get("calories") is not None:
+            return (1, sign * float(ps["calories"]), 0.0)
+        return (2, 0.0, 0.0)
     if mode == "fiber_desc":
-        prim = _first_present(p100.get("fiber"), m.get("fiber_per_100kcal"), ps.get("fiber"))
-        tb = ps.get("fiber") or 0.0
-        return (1, 0.0, 0.0) if prim is None else (0, -float(prim), -float(tb))
+        if p100.get("fiber") is not None:
+            return (0, -float(p100["fiber"]), -float(ps.get("fiber") or 0.0))
+        if m.get("fiber_per_100kcal") is not None:
+            return (1, -float(m["fiber_per_100kcal"]), -float(ps.get("fiber") or 0.0))
+        if ps.get("fiber") is not None:
+            return (1, -float(ps["fiber"]), 0.0)
+        return (2, 0.0, 0.0)
     return (0, 0.0, 0.0)
 
 
@@ -335,6 +330,7 @@ def active_macro_for_state(
 
 
 __all__ = [
+    "DEFAULT_NUTRITION_BASIS",
     "NUTRITION_PRESETS",
     "NUTRITION_PRESET_KEYS",
     "NUTRITION_SORT_MODES",

@@ -32,6 +32,7 @@ from .nutrition_db import (
     load_bundled_ingredients,
 )
 from .nutrition_filters import (
+    DEFAULT_NUTRITION_BASIS,
     NUTRITION_PRESETS,
     NUTRITION_PRESET_KEYS,
     NUTRITION_SORT_MODES,
@@ -53,7 +54,7 @@ from .schema_recipe import (
     split_category_path,
 )
 
-__version__ = "0.12.0"
+__version__ = "0.12.1"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = PACKAGE_DIR / "assets"
@@ -727,6 +728,7 @@ __all__ = [
     "schema_to_saffron_model",
     "saffron_to_schema_jsonld",
     "serialize_schema_rdf",
+    "DEFAULT_NUTRITION_BASIS",
     "DEFAULT_NUTRITION_FIELDS",
     "NUTRITION_PRESETS",
     "NUTRITION_PRESET_KEYS",

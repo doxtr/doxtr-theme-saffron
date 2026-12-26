@@ -1093,12 +1093,24 @@ def _render_recipe_card_preview_html(rec: dict[str, Any], *, lang: str = "en") -
         return f"{val:.1f}"
 
     kcal_attr = ""
-    if ps_m.get("calories") is not None and ps_m["calories"] > 0:
-        kcal_int = int(round(ps_m["calories"]))
-        if kcal_int > 0:
-            kcal_attr = str(kcal_int)
-            meta_bits.append(f'<span class="saffron-meta-kcal" data-saffron-macro="calories">{kcal_int} kcal</span>')
+    kcal_srv_int = int(round(ps_m["calories"])) if (ps_m.get("calories") is not None and ps_m["calories"] > 0) else 0
+    kcal_100_int = int(round(p100_m["calories"])) if (p100_m.get("calories") is not None and p100_m["calories"] > 0) else 0
+    if kcal_srv_int > 0:
+        kcal_attr = str(kcal_srv_int)
+    if kcal_100_int > 0:
+        meta_bits.append(
+            f'<span class="saffron-meta-kcal" data-saffron-macro="calories" data-saffron-meta-kcal '
+            f'data-kcal-100g="{kcal_100_int}" data-kcal-serving="{kcal_srv_int if kcal_srv_int > 0 else ""}">'
+            f'{kcal_100_int} kcal/100g</span>'
+        )
+    elif kcal_srv_int > 0:
+        meta_bits.append(
+            f'<span class="saffron-meta-kcal" data-saffron-macro="calories" data-saffron-meta-kcal '
+            f'data-kcal-100g="" data-kcal-serving="{kcal_srv_int}">'
+            f'{kcal_srv_int} kcal</span>'
+        )
 
+    card_has_100g = any(p100_m.get(k) is not None for k in ("protein", "carbs", "fat", "fiber"))
     macro_chips: list[str] = []
     macro_defs = (
         ("protein", i18n_t(lang, "finder.macro_protein_short"), ps_m.get("protein"), p100_m.get("protein"), pct_m.get("protein")),
@@ -1109,21 +1121,28 @@ def _render_recipe_card_preview_html(rec: dict[str, Any], *, lang: str = "en") -
     for m_key, m_short, m_srv, m_100, m_pct in macro_defs:
         if m_srv is None and m_100 is None:
             continue
-        disp_val = m_srv if m_srv is not None else m_100
-        pct_html = f" <em>{int(round(m_pct))}%</em>" if m_pct is not None else ""
+        disp_val = m_100 if (card_has_100g and m_100 is not None) else m_srv
         tip_parts = []
-        if m_srv is not None:
-            tip_parts.append(f"{_fmt_attr_num(m_srv)} g/srv")
-        if m_pct is not None:
-            tip_parts.append(f"{_fmt_attr_num(m_pct)}% kcal")
         if m_100 is not None:
             tip_parts.append(f"{_fmt_attr_num(m_100)} g/100g")
+        if m_pct is not None:
+            tip_parts.append(f"{_fmt_attr_num(m_pct)}% kcal")
+        if m_srv is not None:
+            tip_parts.append(f"{_fmt_attr_num(m_srv)} g/srv")
         tip_attr = _esc_html(" · ".join(tip_parts))
         macro_chips.append(
-            f'<span class="saffron-macro-chip" data-saffron-macro="{m_key}" title="{tip_attr}">'
-            f'{_esc_html(m_short)} {_fmt_attr_num(disp_val)}g{pct_html}</span>'
+            f'<span class="saffron-macro-chip" data-saffron-macro="{m_key}" '
+            f'data-val-100g="{_fmt_attr_num(m_100)}" data-val-serving="{_fmt_attr_num(m_srv)}" title="{tip_attr}">'
+            f'{_esc_html(m_short)} <span data-saffron-macro-val>{_fmt_attr_num(disp_val)}</span>g</span>'
         )
-    macros_html = f'<div class="saffron-card-macros" aria-label="{_esc_html(i18n_t(lang, "recipe.nutrition"))}">{"".join(macro_chips)}</div>' if macro_chips else ""
+    if macro_chips:
+        basis_lbl = "/100g" if card_has_100g else "/srv"
+        macros_html = (
+            f'<div class="saffron-card-macros" aria-label="{_esc_html(i18n_t(lang, "recipe.nutrition"))}">'
+            f'{"".join(macro_chips)}<span class="saffron-macro-basis" data-saffron-macro-basis>{basis_lbl}</span></div>'
+        )
+    else:
+        macros_html = ""
 
     rid_esc = _esc_html(rec.get("id") or "")
     return (
@@ -1336,27 +1355,27 @@ def html_visit_recipe_index_node(self: Any, node: recipe_index_node) -> None:
             '      <label class="saffron-nutr-field">'
             f'<span>{_esc_html(i18n_t(lang, "finder.nutr_basis"))}</span>'
             '<select class="saffron-finder-select" data-saffron-nutr-basis>'
+            f'<option value="100g" selected>{_esc_html(i18n_t(lang, "finder.nutr_basis_100g"))}</option>'
             f'<option value="serving">{_esc_html(i18n_t(lang, "finder.nutr_basis_serving"))}</option>'
-            f'<option value="100g">{_esc_html(i18n_t(lang, "finder.nutr_basis_100g"))}</option>'
             '</select></label>\n'
             '      <label class="saffron-nutr-field">'
             f'<span>{_esc_html(i18n_t(lang, "finder.nutr_min_protein"))}</span>'
-            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-min-protein placeholder="g" /></label>\n'
+            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-min-protein data-unit="g" placeholder="g / 100 g" /></label>\n'
             '      <label class="saffron-nutr-field">'
             f'<span>{_esc_html(i18n_t(lang, "finder.nutr_max_carbs"))}</span>'
-            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-max-carbs placeholder="g" /></label>\n'
+            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-max-carbs data-unit="g" placeholder="g / 100 g" /></label>\n'
             '      <label class="saffron-nutr-field">'
             f'<span>{_esc_html(i18n_t(lang, "finder.nutr_min_carbs"))}</span>'
-            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-min-carbs placeholder="g" /></label>\n'
+            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-min-carbs data-unit="g" placeholder="g / 100 g" /></label>\n'
             '      <label class="saffron-nutr-field">'
             f'<span>{_esc_html(i18n_t(lang, "finder.nutr_max_calories"))}</span>'
-            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-max-calories placeholder="kcal" /></label>\n'
+            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-max-calories data-unit="kcal" placeholder="kcal / 100 g" /></label>\n'
             '      <label class="saffron-nutr-field">'
             f'<span>{_esc_html(i18n_t(lang, "finder.nutr_max_fat"))}</span>'
-            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-max-fat placeholder="g" /></label>\n'
+            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-max-fat data-unit="g" placeholder="g / 100 g" /></label>\n'
             '      <label class="saffron-nutr-field">'
             f'<span>{_esc_html(i18n_t(lang, "finder.nutr_min_fiber"))}</span>'
-            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-min-fiber placeholder="g" /></label>\n'
+            '<input type="number" min="0" step="any" class="saffron-finder-input" data-saffron-min-fiber data-unit="g" placeholder="g / 100 g" /></label>\n'
             '    </div>\n'
             '  </details>\n'
         )
