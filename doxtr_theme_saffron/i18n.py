@@ -122,6 +122,20 @@ _COMPOUND_SUFFIX_WORDS: frozenset[str] = frozenset(
 )
 
 
+_MEASUREMENT_NOISE_RE = re.compile(
+    r"\b(?:(?:c|cuillere|cuilleres)\s+a\s+(?:soupe|cafe)|cucchiai[oi]?\s+da\s+minestra)\b"
+)
+_PASTA_MADRE_RE = re.compile(r"\bpasta\s+madre\b")
+_EXACT_PRIMARY_WORDS: frozenset[str] = frozenset({"salad", "pasta", "soup", "bread", "rice"})
+
+
+def strip_measurement_noise(text: str) -> str:
+    """Remove folded culinary spoon-unit phrases that collide with food words (e.g. ``c. à soupe``)."""
+    if not text:
+        return ""
+    return _WS_RE.sub(" ", _MEASUREMENT_NOISE_RE.sub(" ", text)).strip()
+
+
 def _term_matches_haystack(term: str, combined: str, *, is_primary: bool = False) -> bool:
     if not term:
         return False
@@ -131,16 +145,14 @@ def _term_matches_haystack(term: str, combined: str, *, is_primary: bool = False
                 _compile_word_pat(term).search(combined)
                 or re.search(rf"{re.escape(term)}(?![a-z0-9])", combined)
             )
-        if len(term) >= 5:
-            return term in combined
+        if term in _EXACT_PRIMARY_WORDS:
+            return bool(_compile_word_pat(term).search(combined))
         if len(term) >= 3:
             return bool(re.search(rf"(?<![a-z0-9]){re.escape(term)}", combined))
         return bool(_compile_word_pat(term).search(combined))
     if _compile_word_pat(term).search(combined):
         return True
     if term in _COMPOUND_SUFFIX_WORDS and re.search(rf"{re.escape(term)}(?![a-z0-9])", combined):
-        return True
-    if len(term) >= 5 and " " not in term and re.search(rf"(?<![a-z0-9]){re.escape(term)}", combined):
         return True
     return False
 
@@ -219,31 +231,30 @@ def expand_query_term(term: str) -> tuple[str, ...]:
 
 
 def derive_concept_terms(text: str) -> list[str]:
-    """Return cross-lingual synonym terms for all culinary concepts detected in *text*."""
-    hay_f = fold_text(text)
-    hay_s = fold_strip(text)
+    """Return cross-lingual single-word synonym terms for culinary concepts detected in *text*."""
+    hay_f = strip_measurement_noise(fold_text(text))
+    hay_s = strip_measurement_noise(fold_strip(text))
     if not hay_f and not hay_s:
         return []
     combined = f" {hay_f} {hay_s} "
-    combined = re.sub(r"\b(?:c\.?|cuilleres?)\s+a\s+(?:soupe|cafe)\b", " ", combined)
     thes = load_thesaurus()
     found: list[str] = []
     seen: set[str] = set()
     for cid, words in thes.items():
+        target_combined = _PASTA_MADRE_RE.sub(" ", combined) if cid == "pasta" else combined
         hit = False
         for w in words:
-            if _compile_word_pat(w).search(combined):
+            if _compile_word_pat(w).search(target_combined):
                 hit = True
                 break
-            if w in _COMPOUND_SUFFIX_WORDS and re.search(rf"{re.escape(w)}(?![a-z0-9])", combined):
-                hit = True
-                break
-            if len(w) >= 6 and " " not in w and re.search(rf"(?<![a-z0-9]){re.escape(w)}", combined):
+            if w in _COMPOUND_SUFFIX_WORDS and re.search(rf"{re.escape(w)}(?![a-z0-9])", target_combined):
                 hit = True
                 break
         if hit:
             for w in words:
-                if w not in seen:
+                # Only emit single-word terms so multi-word phrases (e.g. "pasta madre")
+                # cannot split into false standalone tokens in search_terms or FTS5.
+                if " " not in w and w not in seen:
                     seen.add(w)
                     found.append(w)
     return found
@@ -254,8 +265,8 @@ def query_matches_haystack(query: str, haystack: str) -> bool:
     q_f = fold_text(query)
     if not q_f:
         return True
-    hay_f = fold_text(haystack)
-    hay_s = fold_strip(haystack)
+    hay_f = strip_measurement_noise(fold_text(haystack))
+    hay_s = strip_measurement_noise(fold_strip(haystack))
     if not hay_f and not hay_s:
         return False
     combined = f" {hay_f} {hay_s} "
@@ -266,8 +277,9 @@ def query_matches_haystack(query: str, haystack: str) -> bool:
     for tok in tokens:
         primaries = fold_token_variants(tok)
         syns = expand_query_term(tok)
+        tok_combined = _PASTA_MADRE_RE.sub(" ", combined) if (tok in ("pasta", "spaghetti") and "madre" not in tokens) else combined
         matched = any(
-            _term_matches_haystack(syn, combined, is_primary=(syn in primaries))
+            _term_matches_haystack(syn, tok_combined, is_primary=(syn in primaries))
             for syn in syns
         )
         if not matched:
@@ -695,23 +707,24 @@ def build_recipe_search_terms(
     translations: dict[str, dict[str, Any]] | None = None,
 ) -> list[str]:
     """Assemble folded original, alternate, translated, and concept terms for cross-lingual search."""
-    raw_chunks: list[str] = [title, cuisine, course]
-    for c_item in (courses or ()):
-        if c_item:
-            raw_chunks.append(str(c_item))
-            cp, cs = _split_cat_path(str(c_item))
-            if cp:
-                raw_chunks.append(cp)
-            if cs:
-                raw_chunks.append(cs)
-                for lcode in SUPPORTED_LANGUAGES:
-                    raw_chunks.append(translate_enum_value(lcode, "subcategories", cs))
+    raw_chunks: list[str] = [title, cuisine]
+    course_inputs: list[str] = [str(c) for c in (courses or ()) if c]
     if course:
-        cp, cs = _split_cat_path(course)
+        course_inputs.append(str(course))
+    has_subcat = False
+    for c_item in course_inputs:
+        cp, cs = _split_cat_path(c_item)
         if cs:
+            has_subcat = True
             raw_chunks.append(cs)
             for lcode in SUPPORTED_LANGUAGES:
                 raw_chunks.append(translate_enum_value(lcode, "subcategories", cs))
+            if cp and "&" not in cp:
+                raw_chunks.append(cp)
+        elif cp and "&" not in cp:
+            raw_chunks.append(cp)
+            for lcode in SUPPORTED_LANGUAGES:
+                raw_chunks.append(translate_enum_value(lcode, "courses", cp))
     raw_chunks.extend(str(a) for a in (alternate_names or ()) if a)
     if isinstance(localized_names, dict):
         raw_chunks.extend(str(v) for v in localized_names.values() if v)
@@ -729,7 +742,14 @@ def build_recipe_search_terms(
                 if tr.get(field):
                     raw_chunks.append(str(tr[field]))
             if tr.get("recipeCategory"):
-                raw_chunks.extend(_normalize_categories(tr["recipeCategory"]))
+                for cat_raw in _normalize_categories(tr["recipeCategory"]):
+                    tr_p, tr_s = _split_cat_path(cat_raw)
+                    if tr_s:
+                        raw_chunks.append(tr_s)
+                        if tr_p and "&" not in tr_p:
+                            raw_chunks.append(tr_p)
+                    elif not has_subcat and tr_p and "&" not in tr_p:
+                        raw_chunks.append(tr_p)
             kw = tr.get("keywords")
             if isinstance(kw, list):
                 raw_chunks.extend(str(k) for k in kw if k)
@@ -741,7 +761,9 @@ def build_recipe_search_terms(
                 else:
                     raw_chunks.append(str(ti or ""))
 
-    joined = " ".join(c for c in raw_chunks if c)
+    cleaned_chunks_s = [strip_measurement_noise(fold_strip(c)) for c in raw_chunks if c]
+    cleaned_chunks_f = [strip_measurement_noise(fold_text(c)) for c in raw_chunks if c]
+    joined = " ".join(c for c in cleaned_chunks_s if c)
     terms: list[str] = []
     seen: set[str] = set()
 
@@ -750,12 +772,10 @@ def build_recipe_search_terms(
             seen.add(val)
             terms.append(val)
 
-    for chunk in raw_chunks:
-        if not chunk:
-            continue
-        _add(fold_strip(chunk))
-        _add(fold_text(chunk))
-    for tok in _WORD_RE.findall(joined):
+    for cs, cf in zip(cleaned_chunks_s, cleaned_chunks_f):
+        _add(cs)
+        _add(cf)
+    for tok in _WORD_RE.findall(_PASTA_MADRE_RE.sub(" ", joined)):
         for v in fold_token_variants(tok):
             if len(v) >= 2:
                 _add(v)

@@ -24,9 +24,10 @@ concurrency:
 jobs:
   build:
     if: "!endsWith(github.repository, '-dev')"
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted-amd64' || 'ubuntu-latest' }}
     steps:
       - name: Free disk space
+        if: ${{ vars.USE_SELF_HOSTED != 'true' }}
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
           tool-cache: false

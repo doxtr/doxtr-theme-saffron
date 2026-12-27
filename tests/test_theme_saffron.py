@@ -2584,3 +2584,131 @@ def test_nutrition_filters_unit_and_sphinx_html(tmp_path: Path) -> None:
     assert "high-protein" not in br_sum["presets"]
     assert "high-carb" in br_sum["presets"]
 
+
+def test_multilingual_jsonld_preserves_canonical_english_and_search_precision(tmp_path: Path) -> None:
+    from doxtr_theme_saffron.i18n import (
+        build_recipe_search_terms,
+        derive_concept_terms,
+        query_matches_haystack,
+    )
+
+    src = tmp_path / "src_mt"
+    (src / "bread").mkdir(parents=True)
+    (src / "locales" / "mt" / "recipes").mkdir(parents=True)
+    (src / "locales" / "de" / "recipes").mkdir(parents=True)
+    (src / "conf.py").write_text(
+        'project = "MtTest"\n'
+        'language = "mt"\n'
+        'extensions = ["doxtr_theme_saffron"]\n'
+        'doxtr_theme_saffron_export_catalog_api = True\n'
+        'doxtr_theme_saffron_export_jsonld = True\n',
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text(
+        "MtTest\n======\n\n.. toctree::\n\n   bread/baslerbrot\n",
+        encoding="utf-8",
+    )
+    (src / "bread" / "baslerbrot.jsonld").write_text(
+        json.dumps(
+            {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "identifier": "baslerbrot",
+                "inLanguage": "en",
+                "name": "Baslerbrot",
+                "description": "Swiss wheat bread with an open crumb.",
+                "recipeYield": "2 loaves",
+                "recipeCategory": "Bread & Baking / Regional & Traditional Breads",
+                "recipeCuisine": "Swiss",
+                "recipeIngredient": ["1 kg Swiss wheat flour", "750 ml water", "22 g salt"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "Bake for 45 min."}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (src / "locales" / "mt" / "recipes" / "baslerbrot.json").write_text(
+        json.dumps(
+            {
+                "localizedName": "Ħobż ta' Basel",
+                "description": "Speċjalità Żvizzera minn Basel bil-qoxra iqarmeċ.",
+                "recipeYield": "2 ħobżiet",
+                "recipeCategory": "Ħobż u Ħami",
+                "recipeCuisine": "Żvizzeru",
+                "recipeIngredient": ["1 kg dqiq Żvizzeru", "750 ml ilma", "22 g melħ"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "Aħmi għal 45 min."}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (src / "locales" / "de" / "recipes" / "baslerbrot.json").write_text(
+        json.dumps(
+            {
+                "localizedName": "Baslerbrot",
+                "description": "Schweizer Ruchmehlbrot mit offener Krume.",
+                "recipeYield": "2 Laibe",
+                "recipeCategory": "Brot & Backen",
+                "recipeCuisine": "Schweizerisch",
+                "recipeIngredient": ["1 kg Ruchmehl", "750 ml Wasser", "22 g Salz"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "45 Minuten backen."}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    out = tmp_path / "html_mt"
+    Sphinx(src, src, out, tmp_path / "dt_mt", buildername="html").build(force_all=True)
+
+    page = (out / "bread" / "baslerbrot.html").read_text(encoding="utf-8")
+    assert "Speċjalità Żvizzera minn Basel" in page
+    assert "dqiq Żvizzeru" in page
+
+    exported = json.loads((out / "_static" / "recipes" / "baslerbrot.jsonld").read_text(encoding="utf-8"))
+    assert exported["inLanguage"] == "en"
+    assert exported["description"] == "Swiss wheat bread with an open crumb."
+    assert exported["recipeIngredient"] == ["1 kg Swiss wheat flour", "750 ml water", "22 g salt"]
+    assert exported["recipeInstructions"][0]["text"] == "Bake for 45 min."
+    props = {p["name"]: p["value"] for p in exported.get("additionalProperty", [])}
+    trans = json.loads(props["translations"])
+    assert "mt" in trans and "de" in trans
+    assert trans["mt"]["description"].startswith("Speċjalità Żvizzera")
+
+    # Search precision regressions
+    assert not query_matches_haystack("spaghetti", "Baslerbrot pâte lisse impasto l-għaġina")
+    assert not query_matches_haystack("spaghetti", "Country Sourdough Boule pasta madre ħmira")
+    assert not query_matches_haystack("spaghetti", "Hildabrötchen Galletas y bizcochos")
+    assert not query_matches_haystack("pasta", "Country Sourdough Boule " + " ".join(derive_concept_terms("pasta madre")))
+    assert not query_matches_haystack("pasta", "Hildabrötchen Galletas y bizcochos")
+    assert query_matches_haystack("spaghetti", "Spaghetti Bolognese")
+    assert query_matches_haystack("espaguetis", "Spaghetti Bolognese")
+    assert query_matches_haystack("spagetti", "Spaghetti Bolognese")
+    assert not query_matches_haystack("risotto", "Miso Eggplant Bowl rice reis riz")
+    assert not query_matches_haystack("risotto", "Country Sourdough rice flour")
+    assert query_matches_haystack("risotto", "Risotto alla Milanese")
+    assert not query_matches_haystack("soup", "2 c. à soupe huile d'olive")
+    assert not query_matches_haystack("salad", "1,5 l acqua salata")
+    assert not query_matches_haystack("salad", "Uova e padellate salate")
+    assert not query_matches_haystack("salad", "Huevos y sartenes saladas")
+    assert not query_matches_haystack("sourdough", "2 boules burrata fraîche")
+    assert not query_matches_haystack("sourdough", "45 g ħmira friska")
+    assert not query_matches_haystack("bread", "sheet pan roasted chicken")
+    assert not query_matches_haystack("bread", "shortbread cookies")
+    assert query_matches_haystack("Brot", "Baslerbrot")
+    assert query_matches_haystack("bread", "Ħobż tal-Malti")
+    assert query_matches_haystack("hobz", "Baslerbrot")
+    # Subcategory-scoped search_terms must not leak composite parent "Soups & Salads"
+    soup_terms = build_recipe_search_terms(
+        title="Butternut Squash Velouté",
+        courses=["Soups & Salads / Creamy & Blended Soups"],
+        translations={"de": {"recipeCategory": "Suppen & Salate"}, "fr": {"recipeCategory": "Soupes & Salades"}},
+    )
+    assert not query_matches_haystack("salad", " ".join(soup_terms))
+    assert query_matches_haystack("soup", " ".join(soup_terms))
+    cookie_terms = build_recipe_search_terms(
+        title="Hildabrötchen",
+        courses=["Bread & Baking / Cookies & Biscuits"],
+        translations={"es": {"recipeCategory": "Pan y horneado"}, "de": {"recipeCategory": "Brot & Backen"}},
+    )
+    assert not query_matches_haystack("bread", " ".join(cookie_terms))
+    assert not query_matches_haystack("pasta", " ".join(cookie_terms))
+    assert query_matches_haystack("cookie", " ".join(cookie_terms))
+
+

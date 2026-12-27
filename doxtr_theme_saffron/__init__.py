@@ -54,7 +54,7 @@ from .schema_recipe import (
     split_category_path,
 )
 
-__version__ = "0.12.1"
+__version__ = "0.12.2"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = PACKAGE_DIR / "assets"

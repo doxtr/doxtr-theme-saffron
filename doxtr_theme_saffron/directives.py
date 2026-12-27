@@ -993,8 +993,47 @@ def finalize_recipe_card(
         "schema_url": schema_url,
         "jsonld_href": jsonld_href,
     }
+    schema_record = record
+    if card.get("has_translation") and isinstance(card.get("canonical_model"), dict):
+        canon_model = card["canonical_model"]
+        canon_ings = [
+            {
+                "name": str(ing.get("name") or ""),
+                "amount_raw": str(ing.get("amount_raw") or ""),
+                "note": str(ing.get("note") or ""),
+                "group": str(ing.get("group") or ""),
+            }
+            for ing in (card.get("canonical_ingredients") or canon_model.get("ingredients") or [])
+            if isinstance(ing, dict)
+        ]
+        canon_courses = normalize_recipe_categories(canon_model.get("courses") or canon_model.get("course"))
+        canon_eq = [
+            str(eq.get("name") or "").strip() if isinstance(eq, dict) else str(eq or "").strip()
+            for eq in (canon_model.get("equipment") or [])
+        ]
+        canon_eq = [e for e in canon_eq if e]
+        schema_record = dict(record)
+        schema_record.update(
+            {
+                "title": str(canon_model.get("title") or record.get("title") or ""),
+                "subtitle": str(canon_model.get("subtitle") or ""),
+                "summary": str(canon_model.get("summary") or ""),
+                "servings_raw": str(canon_model.get("servings_raw") or record.get("servings_raw") or ""),
+                "courses": canon_courses,
+                "course": canon_courses[0] if canon_courses else str(canon_model.get("course") or ""),
+                "cuisine": str(canon_model.get("cuisine") or ""),
+                "difficulty": str(canon_model.get("difficulty") or ""),
+                "season": str(canon_model.get("season") or ""),
+                "tags": list(canon_model.get("tags") or []),
+                "image_alt": str(canon_model.get("image_alt") or ""),
+                "ingredients": canon_ings,
+                "steps_plain": [str(s) for s in (canon_model.get("steps") or []) if str(s or "").strip()],
+                "equipment": canon_eq,
+                "notes": list(canon_model.get("notes") or []),
+            }
+        )
     record["schema_jsonld"] = saffron_to_schema_jsonld(
-        record,
+        schema_record,
         base_schema=base_schema,
         image_url=(
             base_schema.get("image")
@@ -1149,6 +1188,7 @@ def build_recipe_card_from_schema(
     ):
         card[key] = display_model.get(key)
     card["canonical_ingredients"] = canonical_ingredients
+    card["canonical_model"] = model
     card["recipe_id"] = display_model["id"]
     card["nutrition_mode"] = str(display_model.get("nutrition_mode") or "")
     card["cooked_weight"] = str(display_model.get("cooked_weight") or "")
