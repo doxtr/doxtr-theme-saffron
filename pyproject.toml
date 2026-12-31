@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "doxtr-theme-saffron"
-version = "0.12.2"
+version = "0.13.0"
 authors = [{ name = "Jens Frey", email = "jens.frey@coffeecrew.org" }]
 description = "Saffron editorial culinary and recipe brand theme for Doxtr across HTML5, EPUB3, LuaLaTeX PDF, Confluence, Hugo, and plain text."
 readme = "README.md"
@@ -55,9 +55,9 @@ all = [
 doxtr-saffron = "doxtr_theme_saffron.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/doxtr/doxtr-theme-saffron"
-Repository = "https://github.com/doxtr/doxtr-theme-saffron"
-Issues = "https://github.com/doxtr/doxtr-theme-saffron/issues"
+Homepage = "https://github.com/doxtr-eu/doxtr-theme-saffron"
+Repository = "https://github.com/doxtr-eu/doxtr-theme-saffron"
+Issues = "https://github.com/doxtr-eu/doxtr-theme-saffron/issues"
 
 [tool.setuptools]
 include-package-data = true

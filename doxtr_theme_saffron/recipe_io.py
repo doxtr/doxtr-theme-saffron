@@ -22,7 +22,7 @@ from .nutrition_db import (
     compute_recipe_nutrition_from_ingredients,
     profile_to_schema_nutrition,
 )
-from .schema_recipe import load_schema_recipe, schema_to_saffron_model
+from .schema_recipe import apply_auto_categories, load_schema_recipe, schema_to_saffron_model
 
 _USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -230,6 +230,7 @@ def clean_schema_recipe(
     servings_override: str | None = None,
     force_date_today: bool = False,
     include_extra_images: bool = True,
+    auto_categorize: bool = True,
 ) -> dict[str, Any]:
     """Normalize and strip blog bloat from a parsed ``schema.org/Recipe`` dict."""
     cleaned: dict[str, Any] = {}
@@ -285,6 +286,9 @@ def clean_schema_recipe(
 
     if "recipeInstructions" in cleaned:
         cleaned["recipeInstructions"] = _clean_instructions(cleaned.get("recipeInstructions"))
+
+    if auto_categorize:
+        cleaned = apply_auto_categories(cleaned)
 
     # Keep canonical key ordering at the top for human-friendly diffable JSON-LD files
     preferred_order = (

@@ -101,7 +101,7 @@ USDA_SR_LEGACY_JSON_URL: str = (
     "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_json_2018-04.zip"
 )
 BUNDLED_SOURCE_LABEL: str = "USDA FoodData Central (CC0 1.0)"
-_HTTP_USER_AGENT: str = "doxtr-theme-saffron/0.4.0 (https://github.com/doxtr/doxtr-theme-saffron)"
+_HTTP_USER_AGENT: str = "doxtr-theme-saffron/0.4.0 (https://github.com/doxtr-eu/doxtr-theme-saffron)"
 
 _VOLUME_PORTION_ML: dict[str, float] = {
     "cup": 236.5882365,

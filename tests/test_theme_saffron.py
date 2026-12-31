@@ -2712,3 +2712,144 @@ def test_multilingual_jsonld_preserves_canonical_english_and_search_precision(tm
     assert query_matches_haystack("cookie", " ".join(cookie_terms))
 
 
+def test_option_a_subcategories_and_auto_categorization() -> None:
+    """Option A Mains subcategories, 6-language i18n, thesaurus, and auto-categorizer."""
+    from doxtr_theme_saffron.i18n import SUPPORTED_LANGUAGES, load_thesaurus, translate_enum_value
+    from doxtr_theme_saffron.recipe_io import clean_schema_recipe
+    from doxtr_theme_saffron.schema_recipe import (
+        CANONICAL_CATEGORY_TREE,
+        apply_auto_categories,
+        infer_recipe_categories,
+        split_category_path,
+    )
+
+    mains_entry = next(entry for entry in CANONICAL_CATEGORY_TREE if entry[0] == "mains")
+    assert "Pizza & Flammkuchen" in mains_entry[2]
+    assert "Raclette & Table Sharing" in mains_entry[2]
+    # Alias normalization avoids internal commas
+    assert split_category_path("Mains / Raclette, Fondue & Table Sharing") == (
+        "Mains",
+        "Raclette & Table Sharing",
+    )
+    assert split_category_path("Mains / Raclette & Fondue") == (
+        "Mains",
+        "Raclette & Table Sharing",
+    )
+    assert split_category_path("Mains / Pizza, Flammkuchen & Flatbreads") == (
+        "Mains",
+        "Pizza & Flammkuchen",
+    )
+
+    # All 6 languages translate both new subcategories without falling back to empty
+    expected_de = {
+        "Pizza & Flammkuchen": "Pizza & Flammkuchen",
+        "Raclette & Table Sharing": "Raclette & Partygerichte",
+    }
+    for sub in ("Pizza & Flammkuchen", "Raclette & Table Sharing"):
+        for lang in SUPPORTED_LANGUAGES:
+            tr = translate_enum_value(lang, "subcategories", sub)
+            assert tr and tr.strip(), f"missing {lang} translation for {sub}"
+            if lang != "en" and sub == "Raclette & Table Sharing":
+                assert tr != sub
+        assert translate_enum_value("de", "subcategories", sub) == expected_de[sub]
+
+    # Culinary thesaurus includes pizza, flammkuchen, raclette, fondue concepts
+    thes = load_thesaurus()
+    for concept in ("pizza", "flammkuchen", "raclette", "fondue"):
+        assert concept in thes and thes[concept]
+
+    # Raclette
+    assert infer_recipe_categories(
+        {
+            "name": "Klassisches Raclette",
+            "recipeIngredient": ["800 g Raclettekäse", "1 kg Kartoffeln", "Essiggurken"],
+        }
+    ) == ["Mains / Raclette & Table Sharing"]
+
+    # Pizza Raclette -> both new subcategories
+    pizza_raclette = infer_recipe_categories(
+        {
+            "name": "Pizza Raclette",
+            "description": "Geselliges Pfännchen-Essen mit Pizzateig und geschmolzenem Raclettekäse.",
+            "recipeIngredient": ["1 Pizzateig", "300 g Raclettekäse", "Tomatensauce"],
+        }
+    )
+    assert set(pizza_raclette) == {
+        "Mains / Pizza & Flammkuchen",
+        "Mains / Raclette & Table Sharing",
+    }
+
+    # Elsässer Flammkuchen / Tarte Flambée
+    assert infer_recipe_categories(
+        {
+            "name": "Elsässer Flammkuchen (Tarte Flambée)",
+            "recipeIngredient": ["250 g Mehl", "200 g Crème fraîche", "Speck", "Zwiebeln"],
+        }
+    ) == ["Mains / Pizza & Flammkuchen"]
+
+    # Käsefondue
+    assert infer_recipe_categories(
+        {
+            "name": "Schweizer Käsefondue",
+            "recipeIngredient": ["400 g Gruyère", "400 g Vacherin", "300 ml Weisswein"],
+        }
+    ) == ["Mains / Raclette & Table Sharing"]
+
+    # Spaghetti Carbonara preserves "Dinner" in keywords
+    carbonara = clean_schema_recipe(
+        {
+            "name": "Spaghetti Carbonara",
+            "recipeCategory": "Dinner",
+            "recipeIngredient": ["400 g Spaghetti", "150 g Guanciale", "4 Eier", "Pecorino"],
+        }
+    )
+    assert carbonara["recipeCategory"] == "Mains / Pasta & Noodles"
+    assert "Dinner" in carbonara["keywords"]
+
+    # Kürbissuppe (Suppe)
+    assert infer_recipe_categories(
+        {
+            "name": "Kürbissuppe",
+            "recipeCategory": "Suppe",
+            "recipeIngredient": ["800 g Hokkaido", "200 ml Sahne", "1 Zwiebel"],
+            "recipeInstructions": "Kürbis kochen und fein pürieren.",
+        }
+    ) == ["Soups & Salads / Creamy & Blended Soups"]
+
+    # Baslerbrot (Brot)
+    assert infer_recipe_categories(
+        {
+            "name": "Baslerbrot",
+            "recipeCategory": "Brot",
+            "recipeIngredient": ["500 g Ruchmehl", "380 ml Wasser", "10 g Salz", "Hefe"],
+        }
+    ) == ["Bread & Baking / Regional & Traditional Breads"]
+
+    # Hildabrötchen (Backen) prefers Bread & Baking / Cookies & Biscuits
+    assert infer_recipe_categories(
+        {
+            "name": "Hildabrötchen",
+            "recipeCategory": "Backen",
+            "recipeIngredient": ["750 g Mehl", "375 g Butter", "315 g Zucker", "Quittengelee"],
+            "recipeInstructions": "Alle Zutaten zu einem Teig verkneten, ausstechen und in eine Keksdose legen.",
+        }
+    ) == ["Bread & Baking / Cookies & Biscuits"]
+
+    # Already-canonical OpenRecipe JSON-LD is preserved unchanged
+    canonical = {
+        "name": "Grießbrei",
+        "recipeCategory": ["Desserts / Puddings & Sweet Porridges", "Mains / Sweet Mains"],
+    }
+    assert apply_auto_categories(canonical)["recipeCategory"] == [
+        "Desserts / Puddings & Sweet Porridges",
+        "Mains / Sweet Mains",
+    ]
+
+    # auto_categorize=False leaves recipeCategory untouched
+    raw_untouched = clean_schema_recipe(
+        {"name": "Pizza Margherita", "recipeCategory": "Weeknight Dinner"},
+        auto_categorize=False,
+    )
+    assert raw_untouched["recipeCategory"] == "Weeknight Dinner"
+
+

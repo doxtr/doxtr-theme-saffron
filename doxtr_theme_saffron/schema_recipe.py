@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -224,6 +225,8 @@ CANONICAL_CATEGORY_TREE: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         (
             "Pasta & Noodles",
             "Rice & Grains",
+            "Pizza & Flammkuchen",
+            "Raclette & Table Sharing",
             "Meat & Poultry",
             "Fish & Seafood",
             "Plant-Based & Bowls",
@@ -290,9 +293,18 @@ _TOP_LEVEL_CANONICAL: dict[str, str] = {
     "pantry": "Pantry & Sauces",
 }
 _SUBCAT_CANONICAL: dict[str, str] = {
-    sub.lower(): sub
-    for _slug, _label, subs in CANONICAL_CATEGORY_TREE
-    for sub in subs
+    **{
+        sub.lower(): sub
+        for _slug, _label, subs in CANONICAL_CATEGORY_TREE
+        for sub in subs
+    },
+    "pizza, flammkuchen & flatbreads": "Pizza & Flammkuchen",
+    "raclette, fondue & table sharing": "Raclette & Table Sharing",
+    "raclette & fondue": "Raclette & Table Sharing",
+}
+_VALID_PARENT_SUBS: dict[str, set[str]] = {
+    label.lower(): {sub.lower() for sub in subs}
+    for _slug, label, subs in CANONICAL_CATEGORY_TREE
 }
 
 
@@ -374,6 +386,833 @@ def normalize_recipe_categories(raw: Any) -> list[str]:
             if norm and low not in seen:
                 seen.add(low)
                 out.append(norm)
+    return out
+
+
+def _ascii_fold_cat(text: str) -> str:
+    """Fold Unicode diacritics and special Latin ligatures for category matching."""
+    s = str(text or "")
+    for src, dst in (
+        ("ß", "ss"),
+        ("ẞ", "ss"),
+        ("œ", "oe"),
+        ("Œ", "oe"),
+        ("æ", "ae"),
+        ("Æ", "ae"),
+        ("ħ", "h"),
+        ("Ħ", "h"),
+        ("ø", "o"),
+        ("Ø", "o"),
+    ):
+        s = s.replace(src, dst)
+    decomposed = unicodedata.normalize("NFKD", s)
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
+    return re.sub(r"\s+", " ", stripped).strip()
+
+
+_EXTERNAL_TOP_LEVEL_HINTS: dict[str, str] = {
+    # Bread & Baking
+    "bread & baking": "Bread & Baking",
+    "bread": "Bread & Baking",
+    "breads": "Bread & Baking",
+    "baking": "Bread & Baking",
+    "bake": "Bread & Baking",
+    "baked goods": "Bread & Baking",
+    "brot & backen": "Bread & Baking",
+    "brot": "Bread & Baking",
+    "backen": "Bread & Baking",
+    "backerei": "Bread & Baking",
+    "geback": "Bread & Baking",
+    "kleingeback": "Bread & Baking",
+    "pain & boulangerie": "Bread & Baking",
+    "pain": "Bread & Baking",
+    "boulangerie": "Bread & Baking",
+    "pane & prodotti da forno": "Bread & Baking",
+    "pane": "Bread & Baking",
+    "panificazione": "Bread & Baking",
+    "pan y horneado": "Bread & Baking",
+    "pan": "Bread & Baking",
+    "panaderia": "Bread & Baking",
+    "hornear": "Bread & Baking",
+    "hobz u hami": "Bread & Baking",
+    "hobz": "Bread & Baking",
+    "hami": "Bread & Baking",
+    # Breakfast & Brunch
+    "breakfast & brunch": "Breakfast & Brunch",
+    "breakfast": "Breakfast & Brunch",
+    "brunch": "Breakfast & Brunch",
+    "fruhstuck & brunch": "Breakfast & Brunch",
+    "fruhstuck": "Breakfast & Brunch",
+    "fruehstueck": "Breakfast & Brunch",
+    "petit-dejeuner & brunch": "Breakfast & Brunch",
+    "petit-dejeuner": "Breakfast & Brunch",
+    "petit dejeuner": "Breakfast & Brunch",
+    "colazione & brunch": "Breakfast & Brunch",
+    "colazione": "Breakfast & Brunch",
+    "desayuno & brunch": "Breakfast & Brunch",
+    "desayuno": "Breakfast & Brunch",
+    "kolazzjon u brunch": "Breakfast & Brunch",
+    "kolazzjon": "Breakfast & Brunch",
+    # Mains
+    "mains": "Mains",
+    "main": "Mains",
+    "main course": "Mains",
+    "main courses": "Mains",
+    "main dish": "Mains",
+    "main dishes": "Mains",
+    "dinner": "Mains",
+    "lunch": "Mains",
+    "entree": "Mains",
+    "entrees": "Mains",
+    "supper": "Mains",
+    "hauptgerichte": "Mains",
+    "hauptgericht": "Mains",
+    "hauptspeise": "Mains",
+    "hauptspeisen": "Mains",
+    "abendessen": "Mains",
+    "mittagessen": "Mains",
+    "plats principaux": "Mains",
+    "plat principal": "Mains",
+    "diner": "Mains",
+    "dejeuner": "Mains",
+    "piatti principali": "Mains",
+    "piatto principale": "Mains",
+    "primi piatti": "Mains",
+    "secondi piatti": "Mains",
+    "cena": "Mains",
+    "pranzo": "Mains",
+    "platos principales": "Mains",
+    "plato principal": "Mains",
+    "almuerzo": "Mains",
+    "ikliet ewlenin": "Mains",
+    "ikla ewlenija": "Mains",
+    "pranzu": "Mains",
+    # Soups & Salads
+    "soups & salads": "Soups & Salads",
+    "soup": "Soups & Salads",
+    "soups": "Soups & Salads",
+    "salad": "Soups & Salads",
+    "salads": "Soups & Salads",
+    "stew": "Soups & Salads",
+    "stews": "Soups & Salads",
+    "suppen & salate": "Soups & Salads",
+    "suppe": "Soups & Salads",
+    "suppen": "Soups & Salads",
+    "eintopf": "Soups & Salads",
+    "eintopfe": "Soups & Salads",
+    "salat": "Soups & Salads",
+    "salate": "Soups & Salads",
+    "soupes & salades": "Soups & Salads",
+    "soupe": "Soups & Salads",
+    "soupes": "Soups & Salads",
+    "potage": "Soups & Salads",
+    "salade": "Soups & Salads",
+    "salades": "Soups & Salads",
+    "zuppe & insalate": "Soups & Salads",
+    "zuppa": "Soups & Salads",
+    "zuppe": "Soups & Salads",
+    "minestra": "Soups & Salads",
+    "insalata": "Soups & Salads",
+    "insalate": "Soups & Salads",
+    "sopas & ensaladas": "Soups & Salads",
+    "sopa": "Soups & Salads",
+    "sopas": "Soups & Salads",
+    "ensalada": "Soups & Salads",
+    "ensaladas": "Soups & Salads",
+    "sopop u insalati": "Soups & Salads",
+    "soppa": "Soups & Salads",
+    "sopop": "Soups & Salads",
+    # Sides & Starters
+    "sides & starters": "Sides & Starters",
+    "side": "Sides & Starters",
+    "sides": "Sides & Starters",
+    "side dish": "Sides & Starters",
+    "side dishes": "Sides & Starters",
+    "starter": "Sides & Starters",
+    "starters": "Sides & Starters",
+    "appetizer": "Sides & Starters",
+    "appetizers": "Sides & Starters",
+    "snack": "Sides & Starters",
+    "snacks": "Sides & Starters",
+    "beilagen & vorspeisen": "Sides & Starters",
+    "beilage": "Sides & Starters",
+    "beilagen": "Sides & Starters",
+    "vorspeise": "Sides & Starters",
+    "vorspeisen": "Sides & Starters",
+    "accompagnements & entrees": "Sides & Starters",
+    "accompagnement": "Sides & Starters",
+    "hors-d'oeuvre": "Sides & Starters",
+    "contorni & antipasti": "Sides & Starters",
+    "antipasto": "Sides & Starters",
+    "antipasti": "Sides & Starters",
+    "contorno": "Sides & Starters",
+    "contorni": "Sides & Starters",
+    "guarniciones & entrantes": "Sides & Starters",
+    "entrante": "Sides & Starters",
+    "entrantes": "Sides & Starters",
+    "guarnicion": "Sides & Starters",
+    "tapas": "Sides & Starters",
+    "aperitivo": "Sides & Starters",
+    "aperitivos": "Sides & Starters",
+    "antipast": "Sides & Starters",
+    "kontorn": "Sides & Starters",
+    # Desserts
+    "desserts": "Desserts",
+    "dessert": "Desserts",
+    "sweets": "Desserts",
+    "sweet": "Desserts",
+    "nachtisch": "Desserts",
+    "nachspeise": "Desserts",
+    "nachspeisen": "Desserts",
+    "sussspeise": "Desserts",
+    "sussspeisen": "Desserts",
+    "patisserie": "Desserts",
+    "dolci": "Desserts",
+    "dolce": "Desserts",
+    "postres": "Desserts",
+    "postre": "Desserts",
+    "reposteria": "Desserts",
+    "helu": "Desserts",
+    # Drinks
+    "drinks": "Drinks",
+    "drink": "Drinks",
+    "beverage": "Drinks",
+    "beverages": "Drinks",
+    "cocktail": "Drinks",
+    "cocktails": "Drinks",
+    "getranke": "Drinks",
+    "getrank": "Drinks",
+    "boissons": "Drinks",
+    "boisson": "Drinks",
+    "bevande": "Drinks",
+    "bevanda": "Drinks",
+    "bebidas": "Drinks",
+    "bebida": "Drinks",
+    "xorb": "Drinks",
+    "xarba": "Drinks",
+    # Pantry & Sauces
+    "pantry & sauces": "Pantry & Sauces",
+    "pantry": "Pantry & Sauces",
+    "sauce": "Pantry & Sauces",
+    "sauces": "Pantry & Sauces",
+    "condiment": "Pantry & Sauces",
+    "condiments": "Pantry & Sauces",
+    "preserve": "Pantry & Sauces",
+    "preserves": "Pantry & Sauces",
+    "vorrat & saucen": "Pantry & Sauces",
+    "vorrat": "Pantry & Sauces",
+    "sosse": "Pantry & Sauces",
+    "eingemachtes": "Pantry & Sauces",
+    "placard & sauces": "Pantry & Sauces",
+    "dispensa e salse": "Pantry & Sauces",
+    "dispensa": "Pantry & Sauces",
+    "salse": "Pantry & Sauces",
+    "salsa": "Pantry & Sauces",
+    "despensa y salsas": "Pantry & Sauces",
+    "despensa": "Pantry & Sauces",
+    "salsas": "Pantry & Sauces",
+    "dispensa u zlazi": "Pantry & Sauces",
+    "zlazi": "Pantry & Sauces",
+}
+
+_DIRECT_CATEGORY_HINTS: dict[str, str] = {
+    "raclette": "Mains / Raclette & Table Sharing",
+    "fondue": "Mains / Raclette & Table Sharing",
+    "kasefondue": "Mains / Raclette & Table Sharing",
+    "kaesefondue": "Mains / Raclette & Table Sharing",
+    "fonduta": "Mains / Raclette & Table Sharing",
+    "party": "Mains / Raclette & Table Sharing",
+    "partyrezepte": "Mains / Raclette & Table Sharing",
+    "partyrezept": "Mains / Raclette & Table Sharing",
+    "partyfood": "Mains / Raclette & Table Sharing",
+    "party food": "Mains / Raclette & Table Sharing",
+    "tischgrill": "Mains / Raclette & Table Sharing",
+    "table sharing": "Mains / Raclette & Table Sharing",
+    "gesellschaftsessen": "Mains / Raclette & Table Sharing",
+    "pizza": "Mains / Pizza & Flammkuchen",
+    "pizzas": "Mains / Pizza & Flammkuchen",
+    "pizzen": "Mains / Pizza & Flammkuchen",
+    "flammkuchen": "Mains / Pizza & Flammkuchen",
+    "tarte flambee": "Mains / Pizza & Flammkuchen",
+    "tartes flambees": "Mains / Pizza & Flammkuchen",
+    "flammekueche": "Mains / Pizza & Flammkuchen",
+    "pasta": "Mains / Pasta & Noodles",
+    "noodles": "Mains / Pasta & Noodles",
+    "nudeln": "Mains / Pasta & Noodles",
+    "pates": "Mains / Pasta & Noodles",
+    "spaghetti": "Mains / Pasta & Noodles",
+    "risotto": "Mains / Rice & Grains",
+    "kuchen": "Desserts / Cakes & Tortes",
+    "torte": "Desserts / Cakes & Tortes",
+    "cake": "Desserts / Cakes & Tortes",
+    "cakes": "Desserts / Cakes & Tortes",
+    "cookie": "Bread & Baking / Cookies & Biscuits",
+    "cookies": "Bread & Baking / Cookies & Biscuits",
+    "biscuit": "Bread & Baking / Cookies & Biscuits",
+    "biscuits": "Bread & Baking / Cookies & Biscuits",
+    "keks": "Bread & Baking / Cookies & Biscuits",
+    "kekse": "Bread & Baking / Cookies & Biscuits",
+    "platzchen": "Bread & Baking / Cookies & Biscuits",
+    "plaetzchen": "Bread & Baking / Cookies & Biscuits",
+    "weihnachtsplatzchen": "Bread & Baking / Cookies & Biscuits",
+    "guetzli": "Bread & Baking / Cookies & Biscuits",
+}
+
+# Weighted keyword table for all 40 canonical (Parent / Subcategory) paths.
+# Each entry maps a canonical path to tuple of (folded_phrase, weight_multiplier).
+_SUBCAT_KEYWORD_RULES: dict[str, tuple[tuple[str, float], ...]] = {
+    "Bread & Baking / Sourdough & Hearth Breads": (
+        ("sourdough", 1.0), ("sauerteig", 1.0), ("sauerteigbrot", 1.1), ("levain", 1.0),
+        ("lievito madre", 1.0), ("pasta madre", 1.0), ("masa madre", 1.0),
+        ("hmira naturali", 1.0), ("hearth bread", 1.0), ("bauernbrot", 1.0),
+        ("boule", 0.9), ("batard", 0.9), ("pain de campagne", 1.0), ("country loaf", 1.0),
+        ("starter", 0.5), ("anstellgut", 0.9), ("banneton", 0.8),
+    ),
+    "Bread & Baking / Regional & Traditional Breads": (
+        ("baslerbrot", 1.2), ("schaffhauserbrot", 1.2), ("neuenburgerbrot", 1.2),
+        ("urnerbrot", 1.2), ("solothurnerbrot", 1.2), ("hobz tal-malti", 1.2),
+        ("hobz tal malti", 1.2), ("maltese bread", 1.1), ("kantonsbrot", 1.1),
+        ("ruchbrot", 1.0), ("roggenbrot", 1.0), ("dinkelbrot", 1.0), ("mischbrot", 1.0),
+        ("vollkornbrot", 1.0), ("weissbrot", 1.0), ("hefebrot", 1.0), ("baguette", 1.0),
+        ("ciabatta", 1.0), ("rye bread", 1.0), ("pumpernickel", 1.0), ("challah", 1.0),
+        ("soda bread", 1.0), ("bread", 0.7), ("brot", 0.7), ("pain", 0.7), ("pane", 0.7),
+        ("hobz", 0.8), ("loaf", 0.7), ("laib", 0.8),
+    ),
+    "Bread & Baking / Rolls & Flatbreads": (
+        ("bread roll", 1.0), ("bread rolls", 1.0), ("dinner roll", 1.0), ("rolls", 0.8),
+        ("brotchen", 0.9), ("broetchen", 0.9), ("semmel", 1.0), ("semmeln", 1.0),
+        ("laugenbrotchen", 1.0), ("brezel", 1.0), ("pretzel", 1.0), ("bagel", 1.0),
+        ("flatbread", 1.0), ("fladenbrot", 1.0), ("focaccia", 1.0), ("naan", 1.0),
+        ("pita", 1.0), ("tortilla", 0.9), ("chapati", 1.0), ("roti", 1.0),
+        ("lavash", 1.0), ("fougasse", 1.0), ("bun", 0.8), ("buns", 0.8),
+    ),
+    "Bread & Baking / Sweet & Enriched Bakes": (
+        ("brioche", 1.0), ("babka", 1.0), ("stollen", 1.0), ("zopf", 1.0),
+        ("butterzopf", 1.0), ("hefezopf", 1.0), ("hefegeback", 1.0), ("cinnamon roll", 1.0),
+        ("zimtschnecke", 1.0), ("zimtschnecken", 1.0), ("cardamom bun", 1.0),
+        ("cardamom buns", 1.0), ("croissant", 1.0), ("pain au chocolat", 1.0),
+        ("panettone", 1.0), ("kugelhopf", 1.0), ("gugelhupf", 1.0), ("scone", 1.0),
+        ("scones", 1.0), ("sweet roll", 1.0), ("milchbrot", 1.0),
+    ),
+    "Bread & Baking / Cookies & Biscuits": (
+        ("cookie", 1.0), ("cookies", 1.0), ("biscuit", 1.0), ("biscuits", 1.0),
+        ("keks", 1.0), ("kekse", 1.0), ("keksdose", 0.9), ("platzchen", 1.0),
+        ("plaetzchen", 1.0), ("weihnachtsplatzchen", 1.1), ("butterplatzchen", 1.1),
+        ("hildabrotchen", 1.2), ("spitzbuben", 1.1), ("linzer", 0.9), ("guetzli", 1.1),
+        ("sable", 1.0), ("sables", 1.0), ("biscotto", 1.0), ("biscotti", 1.0),
+        ("galleta", 1.0), ("galletas", 1.0), ("biskuttini", 1.0), ("shortbread", 1.0),
+        ("macaron", 1.0), ("lebkuchen", 1.0), ("ausstechen", 0.8),
+    ),
+    "Bread & Baking / Savory Bakes & Quiches": (
+        ("quiche", 1.0), ("zwiebelkuchen", 1.0), ("laugengeback", 1.0), ("savory tart", 1.0),
+        ("tarte salee", 1.0), ("torta salata", 1.0), ("empanada", 1.0), ("empanadas", 1.0),
+        ("galette", 0.9), ("pastizzi", 1.0), ("sausage roll", 1.0), ("pot pie", 0.9),
+        ("strudel", 0.8), ("spanakopita", 1.0), ("borek", 1.0),
+    ),
+    "Breakfast & Brunch / Eggs & Savory Skillets": (
+        ("omelette", 1.0), ("omelet", 1.0), ("frittata", 1.0), ("shakshuka", 1.0),
+        ("scrambled eggs", 1.0), ("ruhrei", 1.0), ("ruehrei", 1.0), ("poached egg", 1.0),
+        ("eggs benedict", 1.0), ("spiegelei", 1.0), ("bauernfruhstuck", 1.0),
+        ("breakfast skillet", 1.0), ("huevos rancheros", 1.0), ("menemen", 1.0),
+    ),
+    "Breakfast & Brunch / Pancakes & Sweet Skillets": (
+        ("pancake", 1.0), ("pancakes", 1.0), ("pfannkuchen", 1.0), ("waffle", 1.0),
+        ("waffles", 1.0), ("waffel", 1.0), ("waffeln", 1.0), ("crepe", 1.0),
+        ("crepes", 1.0), ("french toast", 1.0), ("arme ritter", 1.0),
+        ("dutch baby", 1.0), ("kaiserschmarrn", 0.9), ("blini", 0.9), ("tortitas", 1.0),
+    ),
+    "Breakfast & Brunch / Porridges & Granola": (
+        ("porridge", 1.0), ("oatmeal", 1.0), ("haferbrei", 1.0), ("overnight oats", 1.0),
+        ("granola", 1.0), ("muesli", 1.0), ("musli", 1.0), ("birchermusli", 1.0),
+        ("chia pudding", 0.9), ("smoothie bowl", 0.9), ("acai bowl", 1.0),
+    ),
+    "Breakfast & Brunch / Brunch Pastries & Toasts": (
+        ("avocado toast", 1.0), ("brunch toast", 1.0), ("tartine", 1.0), ("crostini", 0.7),
+        ("muffin", 1.0), ("muffins", 1.0), ("banana bread", 1.0), ("bananenbrot", 1.0),
+        ("breakfast pastry", 1.0), ("danish pastry", 1.0), ("kolache", 1.0),
+    ),
+    "Mains / Pasta & Noodles": (
+        ("pasta", 1.0), ("spaghetti", 1.0), ("tagliatelle", 1.0), ("fettuccine", 1.0),
+        ("penne", 1.0), ("rigatoni", 1.0), ("fusilli", 1.0), ("farfalle", 1.0),
+        ("linguine", 1.0), ("bucatini", 1.0), ("lasagna", 1.0), ("lasagne", 1.0),
+        ("ravioli", 1.0), ("tortellini", 1.0), ("gnocchi", 1.0), ("carbonara", 1.0),
+        ("bolognese", 1.0), ("cacio e pepe", 1.0), ("amatriciana", 1.0), ("puttanesca", 1.0),
+        ("noodles", 1.0), ("nudeln", 1.0), ("spatzle", 1.0), ("spaetzle", 1.0),
+        ("kasespatzle", 1.0), ("ramen", 0.8), ("udon", 1.0), ("soba", 1.0),
+        ("pad thai", 1.0), ("lo mein", 1.0), ("mac and cheese", 1.0), ("makkaroni", 1.0),
+        ("pates", 1.0), ("ghagin", 1.0), ("imqarrun", 1.0),
+    ),
+    "Mains / Rice & Grains": (
+        ("risotto", 1.0), ("paella", 1.0), ("fried rice", 1.0), ("bratreis", 1.0),
+        ("biryani", 1.0), ("pilaf", 1.0), ("pilaw", 1.0), ("jambalaya", 1.0),
+        ("polenta", 1.0), ("couscous", 0.9), ("bulgur", 0.8), ("farro", 0.8),
+        ("quinoa", 0.8), ("barley", 0.7), ("arroz", 0.8), ("rice bowl", 1.0),
+        ("donburi", 1.0), ("bibimbap", 1.0), ("congee", 0.9), ("arancini", 0.9),
+    ),
+    "Mains / Pizza & Flammkuchen": (
+        ("pizza", 1.1), ("pizzas", 1.1), ("pizzen", 1.1), ("pizze", 1.1),
+        ("flammkuchen", 1.2), ("tarte flambee", 1.2), ("tartes flambees", 1.2),
+        ("flammekueche", 1.2), ("calzone", 1.1), ("stromboli", 1.0), ("pinsa", 1.1),
+        ("pizzateig", 1.0), ("pizza dough", 1.0), ("margherita", 0.9), ("neapolitan", 0.8),
+        ("napoletana", 0.9), ("diavola", 0.8), ("quattro formaggi", 0.9), ("flatbread pizza", 1.1),
+        ("elsasser flammkuchen", 1.2),
+    ),
+    "Mains / Raclette & Table Sharing": (
+        ("raclette", 1.2), ("raclettes", 1.2), ("raclettekase", 1.1), ("raclettekaese", 1.1),
+        ("raclette cheese", 1.1), ("fromage a raclette", 1.1), ("pfannchen", 1.0),
+        ("pfaennchen", 1.0), ("fondue", 1.2), ("kasefondue", 1.2), ("kaesefondue", 1.2),
+        ("fonduta", 1.1), ("fondue au fromage", 1.2), ("chinoise", 1.0),
+        ("tischgrill", 1.1), ("hot pot", 1.1), ("hotpot", 1.1), ("shabu shabu", 1.1),
+        ("koreabbq", 1.0), ("korean bbq", 1.0), ("partyrezept", 1.0), ("partyrezepte", 1.0),
+        ("partyfood", 1.0), ("party food", 1.0), ("table sharing", 1.1),
+        ("sharing platter", 1.0), ("fingerfood", 0.9), ("finger food", 0.9),
+        ("nachos", 0.9), ("fajitas", 0.9), ("grazing board", 1.0), ("charcuterie board", 1.0),
+    ),
+    "Mains / Meat & Poultry": (
+        ("chicken", 0.9), ("huhn", 0.9), ("hahnchen", 0.9), ("haehnchen", 0.9),
+        ("poulet", 0.9), ("pollo", 0.9), ("tigieg", 0.9), ("turkey", 0.9), ("pute", 0.9),
+        ("duck", 0.9), ("ente", 0.9), ("beef", 0.9), ("steak", 1.0), ("rindfleisch", 0.9),
+        ("braten", 1.0), ("roast", 0.8), ("pork", 0.9), ("schweinefleisch", 0.9),
+        ("schnitzel", 1.0), ("gulasch", 0.9), ("goulash", 0.9), ("lamb", 0.9),
+        ("lamm", 0.9), ("meatball", 1.0), ("meatballs", 1.0), ("frikadellen", 1.0),
+        ("burger", 1.0), ("sausage", 0.8), ("bratwurst", 1.0), ("currywurst", 1.0),
+        ("pulled pork", 1.0), ("ribs", 1.0), ("veal", 0.9), ("kalb", 0.9),
+        ("casserole", 0.8), ("geschnetzeltes", 1.0), ("roulade", 1.0), ("ragout", 0.8),
+        ("fenkata", 1.0), ("rabbit", 0.9),
+    ),
+    "Mains / Fish & Seafood": (
+        ("salmon", 1.0), ("lachs", 1.0), ("saumon", 1.0), ("salmone", 1.0),
+        ("cod", 1.0), ("kabeljau", 1.0), ("tuna", 1.0), ("thunfisch", 1.0),
+        ("trout", 1.0), ("forelle", 1.0), ("sea bass", 1.0), ("dorade", 1.0),
+        ("shrimp", 1.0), ("prawns", 1.0), ("garnelen", 1.0), ("gambas", 1.0),
+        ("scampi", 1.0), ("lobster", 1.0), ("crab", 1.0), ("mussels", 1.0),
+        ("muscheln", 1.0), ("clams", 1.0), ("squid", 1.0), ("calamari", 1.0),
+        ("octopus", 1.0), ("fish", 0.9), ("fisch", 0.9), ("poisson", 0.9),
+        ("pesce", 0.9), ("pescado", 0.9), ("hut", 0.9), ("seafood", 1.0),
+        ("meeresfruchte", 1.0), ("fish and chips", 1.0), ("lampuki", 1.0),
+    ),
+    "Mains / Plant-Based & Bowls": (
+        ("tofu", 1.0), ("tempeh", 1.0), ("seitan", 1.0), ("buddha bowl", 1.0),
+        ("grain bowl", 1.0), ("power bowl", 1.0), ("poke bowl", 1.0), ("bowl", 0.7),
+        ("falafel", 1.0), ("chickpea curry", 1.0), ("lentil curry", 1.0), ("dal", 1.0),
+        ("dahl", 1.0), ("chana masala", 1.0), ("ratatouille", 1.0), ("shakshuka", 0.7),
+        ("stuffed pepper", 1.0), ("gefullte paprika", 1.0), ("eggplant parmesan", 1.0),
+        ("melanzane alla parmigiana", 1.0), ("vegetable curry", 1.0), ("gemusepfanne", 1.0),
+        ("stir fry", 0.9), ("stir-fry", 0.9), ("vegan curry", 1.0), ("jackfruit", 1.0),
+    ),
+    "Mains / Sweet Mains": (
+        ("griessbrei", 1.0), ("milchreis", 1.0), ("dampfnudel", 1.0), ("dampfnudeln", 1.0),
+        ("germknodel", 1.0), ("germknoedel", 1.0), ("kaiserschmarrn", 1.0),
+        ("kirschmichel", 1.0), ("scheiterhaufen", 1.0), ("buchteln", 1.0),
+        ("apfelpfannkuchen", 1.0), ("sweet main", 1.0), ("sweet porridge", 0.8),
+        ("marillenknodel", 1.0), ("zwetschgenknodel", 1.0), ("topfenknodel", 1.0),
+    ),
+    "Soups & Salads / Creamy & Blended Soups": (
+        ("veloute", 1.1), ("cremesuppe", 1.2), ("cream soup", 1.1), ("bisque", 1.1),
+        ("kurbissuppe", 1.2), ("kuerbissuppe", 1.2), ("pumpkin soup", 1.1),
+        ("squash soup", 1.1), ("butternut soup", 1.1), ("tomato soup", 1.1),
+        ("tomatensuppe", 1.1), ("potato soup", 1.0), ("kartoffelsuppe", 1.1),
+        ("broccoli soup", 1.1), ("brokkolisuppe", 1.1), ("mushroom soup", 1.0),
+        ("pilzsuppe", 1.0), ("lauchsuppe", 1.0), ("spargelsuppe", 1.1),
+        ("blumenkohlsuppe", 1.1), ("vellutata", 1.1), ("crema de", 1.0),
+        ("blended soup", 1.1), ("puerieren", 0.8), ("purieren", 0.8), ("immersion blender", 0.8),
+        ("stabmixer", 0.8), ("soup", 0.65), ("suppe", 0.65), ("soupe", 0.65),
+        ("zuppa", 0.65), ("sopa", 0.65), ("soppa", 0.65),
+    ),
+    "Soups & Salads / Broths & Stews": (
+        ("broth", 1.0), ("stew", 1.0), ("eintopf", 1.1), ("ramen", 1.0), ("pho", 1.0),
+        ("minestrone", 1.1), ("bouillabaisse", 1.1), ("gulaschsuppe", 1.1),
+        ("linsensuppe", 1.1), ("erbsensuppe", 1.1), ("bohnensuppe", 1.1),
+        ("huhnersuppe", 1.1), ("chicken noodle soup", 1.1), ("french onion soup", 1.1),
+        ("zwiebelsuppe", 1.1), ("miso soup", 1.1), ("misosuppe", 1.1),
+        ("chili con carne", 1.1), ("chili sin carne", 1.1), ("ragout", 0.8),
+        ("chowder", 1.0), ("consomme", 1.1), ("kesselgulasch", 1.1), ("ribollita", 1.1),
+        ("gazpacho", 1.0), ("soup", 0.65), ("suppe", 0.65), ("soupe", 0.65),
+        ("zuppa", 0.65), ("sopa", 0.65), ("soppa", 0.65),
+    ),
+    "Soups & Salads / Warm & Roasted Salads": (
+        ("warm salad", 1.1), ("roasted salad", 1.1), ("warmer salat", 1.1),
+        ("ofengemuse salat", 1.1), ("roasted squash salad", 1.1), ("warm lentil salad", 1.0),
+        ("salade tiede", 1.1), ("insalata tiepida", 1.1), ("ensalada templada", 1.1),
+    ),
+    "Soups & Salads / Fresh & Leafy Salads": (
+        ("caesar salad", 1.1), ("greek salad", 1.1), ("caprese", 1.1),
+        ("green salad", 1.0), ("garden salad", 1.0), ("leafy salad", 1.0),
+        ("blattsalat", 1.1), ("gruner salat", 1.1), ("feld salat", 1.1), ("feldsalat", 1.1),
+        ("rucola", 0.9), ("arugula salad", 1.1), ("coleslaw", 1.0), ("krautsalat", 1.0),
+        ("gurkensalat", 1.0), ("cucumber salad", 1.0), ("tomatensalat", 1.0),
+        ("tomato salad", 1.0), ("waldorf salad", 1.0), ("nicoise", 1.0),
+        ("salad", 0.7), ("salat", 0.7), ("salade", 0.7), ("insalata", 0.7), ("ensalada", 0.7),
+    ),
+    "Soups & Salads / Grain & Legume Salads": (
+        ("couscous salad", 1.1), ("couscoussalat", 1.1), ("tabbouleh", 1.1), ("taboule", 1.1),
+        ("quinoa salad", 1.1), ("quinoasalat", 1.1), ("lentil salad", 1.1),
+        ("linsensalat", 1.1), ("chickpea salad", 1.1), ("kichererbsensalat", 1.1),
+        ("bean salad", 1.1), ("bohnensalat", 1.1), ("pasta salad", 1.1), ("nudelsalat", 1.1),
+        ("farro salad", 1.1), ("bulgur salad", 1.1), ("bulgursalat", 1.1), ("reissalat", 1.1),
+    ),
+    "Sides & Starters / Appetizers & Small Plates": (
+        ("bruschetta", 1.0), ("crostini", 1.0), ("antipasti", 1.0), ("tapas", 1.0),
+        ("meze", 1.0), ("mezze", 1.0), ("spring roll", 1.0), ("spring rolls", 1.0),
+        ("fruhlingsrolle", 1.0), ("fruehlingsrolle", 1.0), ("gyoza", 1.0), ("dumpling", 0.8), ("carpaccio", 1.0),
+        ("tartare", 1.0), ("ceviche", 1.0), ("canape", 1.0), ("amuse bouche", 1.0),
+        ("stuffed mushrooms", 1.0), ("deviled eggs", 1.0), ("arancini", 0.8),
+        ("appetizer", 0.9), ("starter", 0.9), ("vorspeise", 0.9),
+    ),
+    "Sides & Starters / Vegetable Sides": (
+        ("roasted broccolini", 1.1), ("charred broccolini", 1.1), ("broccolini", 1.0),
+        ("roasted broccoli", 1.0), ("roasted carrots", 1.0), ("glazed carrots", 1.0),
+        ("roasted vegetables", 1.0), ("ofengemuse", 1.0), ("blumenkohl", 0.8),
+        ("green beans", 1.0), ("asparagus", 0.9), ("spargel", 0.9),
+        ("brussels sprouts", 1.0), ("rosenkohl", 1.0), ("spinach", 0.7), ("spinat", 0.7),
+        ("sauerkraut", 1.0), ("rotkohl", 1.0), ("ratatouille", 0.7), ("courgette", 0.7),
+        ("zucchini", 0.7), ("gemusebeilage", 1.1), ("vegetable side", 1.1),
+    ),
+    "Sides & Starters / Potatoes & Dumplings": (
+        ("mashed potatoes", 1.0), ("kartoffelpuree", 1.0), ("kartoffelpueree", 1.0),
+        ("kartoffelbrei", 1.0), ("rosti", 1.1), ("roesti", 1.1), ("gratin dauphinois", 1.1),
+        ("kartoffelgratin", 1.1), ("potato salad", 1.0), ("kartoffelsalat", 1.0),
+        ("bratkartoffeln", 1.0), ("french fries", 1.0), ("pommes", 1.0),
+        ("wedges", 0.9), ("ofenkartoffel", 1.0), ("knodel", 1.0), ("knoedel", 1.0),
+        ("klosse", 1.0), ("semmelknodel", 1.1), ("schupfnudeln", 1.0), ("hash browns", 1.0),
+        ("potato", 0.5), ("kartoffel", 0.5), ("kartoffeln", 0.5),
+    ),
+    "Sides & Starters / Dips & Spreads": (
+        ("hummus", 1.1), ("guacamole", 1.1), ("tzatziki", 1.1), ("baba ghanoush", 1.1),
+        ("muhammara", 1.1), ("aioli", 1.0), ("salsa", 0.9), ("dip", 0.9),
+        ("spread", 0.9), ("aufstrich", 1.0), ("obazda", 1.1), ("krauterbutter", 1.0),
+        ("herb butter", 1.0), ("tapenade", 1.1), ("bigilla", 1.1), ("rillettes", 1.0),
+        ("pate", 0.9), ("krauterquark", 1.0),
+    ),
+    "Desserts / Cakes & Tortes": (
+        ("cake", 1.0), ("cakes", 1.0), ("kuchen", 1.0), ("torte", 1.0), ("torten", 1.0),
+        ("cheesecake", 1.1), ("kasekuchen", 1.1), ("brownie", 1.0), ("brownies", 1.0),
+        ("blondie", 1.0), ("cupcake", 1.0), ("cupcakes", 1.0), ("gateau", 1.0),
+        ("schwarzwalder", 1.1), ("sachertorte", 1.1),
+        ("apfelkuchen", 1.1), ("schokoladenkuchen", 1.1), ("marmorkuchen", 1.1),
+        ("carrot cake", 1.1), ("rublitorte", 1.1), ("rueblitorte", 1.1), ("pound cake", 1.0),
+        ("sponge cake", 1.0), ("biskuitrolle", 1.0), ("madeleine", 0.9),
+    ),
+    "Desserts / Cookies & Biscuits": (
+        ("cookie", 0.95), ("cookies", 0.95), ("biscuit", 0.95), ("biscuits", 0.95),
+        ("keks", 0.95), ("kekse", 0.95), ("platzchen", 0.95), ("plaetzchen", 0.95),
+        ("hildabrotchen", 1.0), ("guetzli", 0.95), ("sable", 0.95), ("biscotti", 0.95),
+        ("galleta", 0.95), ("biskuttini", 0.95), ("shortbread", 0.95),
+    ),
+    "Desserts / Puddings & Sweet Porridges": (
+        ("pudding", 1.0), ("panna cotta", 1.1), ("creme brulee", 1.1), ("mousse", 1.0),
+        ("tiramisu", 1.1), ("flan", 1.0), ("custard", 1.0), ("griessbrei", 1.0),
+        ("milchreis", 1.0), ("rice pudding", 1.1), ("rot grutze", 1.0), ("rote grutze", 1.1),
+        ("curd", 0.9), ("zabaione", 1.0), ("posset", 1.0), ("clafoutis", 1.0),
+    ),
+    "Desserts / Pies & Tarts": (
+        ("pie", 1.0), ("tart", 1.0), ("tarts", 1.0), ("tarte", 1.0), ("tartelettes", 1.0),
+        ("crostata", 1.1), ("apple pie", 1.1), ("apfeltarte", 1.1), ("lemon tart", 1.1),
+        ("zitronentarte", 1.1), ("pecan pie", 1.1), ("pumpkin pie", 1.1), ("crumble", 1.0),
+        ("cobbler", 1.0), ("apfelstrudel", 1.1), ("linzertorte", 1.1),
+    ),
+    "Desserts / Frozen & Fruit Desserts": (
+        ("ice cream", 1.1), ("eis", 0.8), ("gelato", 1.1), ("sorbet", 1.1),
+        ("granita", 1.1), ("parfait", 1.0), ("semifreddo", 1.1), ("popsicle", 1.0),
+        ("fruit salad", 1.0), ("obstsalat", 1.0), ("compote", 1.0), ("kompott", 1.0),
+        ("poached pears", 1.0), ("bratapfel", 1.0), ("affogato", 1.0),
+    ),
+    "Drinks / Coffee & Tea": (
+        ("coffee", 1.0), ("kaffee", 1.0), ("espresso", 1.0), ("latte", 1.0),
+        ("cappuccino", 1.0), ("cold brew", 1.1), ("iced coffee", 1.1), ("eiskaffee", 1.1),
+        ("tea", 1.0), ("tee", 1.0), ("chai", 1.0), ("matcha", 1.0), ("hot chocolate", 1.0),
+        ("kakao", 0.8), ("infusion", 0.8),
+    ),
+    "Drinks / Smoothies & Lemonades": (
+        ("smoothie", 1.1), ("lemonade", 1.1), ("limonade", 1.1), ("juice", 1.0),
+        ("saft", 0.9), ("milkshake", 1.1), ("lassi", 1.1), ("iced tea", 1.1),
+        ("eistee", 1.1), ("horchata", 1.1), ("agua fresca", 1.1), ("schorle", 1.0),
+    ),
+    "Drinks / Cocktails & Mocktails": (
+        ("cocktail", 1.1), ("mocktail", 1.1), ("spritz", 1.1), ("mojito", 1.1),
+        ("margarita", 1.1), ("negroni", 1.1), ("martini", 1.1), ("sangria", 1.1),
+        ("gin tonic", 1.1), ("mulled wine", 1.1), ("gluhwein", 1.1), ("gluehwein", 1.1),
+        ("punsch", 1.1), ("punch", 1.0), ("daiquiri", 1.1), ("aperol", 1.1),
+    ),
+    "Drinks / Fermented & Infused Drinks": (
+        ("kombucha", 1.1), ("kefir", 1.0), ("kvass", 1.1), ("shrub", 1.0),
+        ("ginger beer", 1.1), ("tepache", 1.1), ("likor", 1.0), ("liqueur", 1.0),
+        ("infused water", 1.0), ("holunderblutensirup", 1.1), ("syrup", 0.8), ("sirup", 0.8),
+    ),
+    "Pantry & Sauces / Sauces & Dressings": (
+        ("sauce", 0.9), ("sosse", 0.9), ("vinaigrette", 1.1), ("dressing", 1.0),
+        ("pesto", 1.1), ("mayonnaise", 1.1), ("mayo", 1.0), ("bechamel", 1.1),
+        ("hollandaise", 1.1), ("gravy", 1.0), ("bratensosse", 1.1), ("marinade", 1.0),
+        ("chimichurri", 1.1), ("tahini sauce", 1.1), ("ketchup", 1.1), ("bbq sauce", 1.1),
+        ("ragu", 0.7), ("sugo", 0.9), ("marinara", 1.0),
+    ),
+    "Pantry & Sauces / Preserves & Ferments": (
+        ("jam", 1.0), ("jelly", 1.0), ("marmelade", 1.0), ("konfiture", 1.0),
+        ("marmalade", 1.0), ("gelee", 1.0), ("chutney", 1.1), ("pickle", 1.0),
+        ("pickled", 1.0), ("eingelegt", 1.0), ("kimchi", 1.1), ("ferment", 0.9),
+        ("relish", 1.0), ("confiture", 1.0), ("compote", 0.7), ("quittengelee", 1.2),
+        ("apfelmus", 1.0), ("curd", 0.8),
+    ),
+    "Pantry & Sauces / Stocks & Broths": (
+        ("vegetable stock", 1.1), ("chicken stock", 1.1), ("beef stock", 1.1),
+        ("gemusebruhe", 1.1), ("huhnerbruhe", 1.1), ("rinderbruhe", 1.1),
+        ("bone broth", 1.1), ("dashi", 1.1), ("fond", 1.0), ("bouillon", 1.0),
+        ("stock", 0.8), ("bruhe", 0.8),
+    ),
+    "Pantry & Sauces / Spices & Infused Oils": (
+        ("spice blend", 1.1), ("spice mix", 1.1), ("gewurzmischung", 1.1), ("rub", 0.9),
+        ("ras el hanout", 1.1), ("garam masala", 1.1), ("zaatar", 1.1), ("za'atar", 1.1),
+        ("dukkah", 1.1), ("curry powder", 1.1), ("chili oil", 1.1), ("garlic oil", 1.1),
+        ("knoblauchol", 1.1), ("herb oil", 1.1), ("krauterol", 1.1), ("infused oil", 1.1),
+        ("ghee", 1.0), ("vanilleextrakt", 1.1), ("vanilla extract", 1.1),
+    ),
+}
+
+_COMPILED_SUBCAT_RULES: dict[str, tuple[tuple[re.Pattern[str], float], ...]] = {
+    path: tuple(
+        (re.compile(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])"), weight)
+        for kw, weight in rules
+    )
+    for path, rules in _SUBCAT_KEYWORD_RULES.items()
+}
+
+
+def _is_canonical_full_path(raw: str) -> str:
+    """Return canonical ``Parent / Subcategory`` if *raw* already names a valid tree entry."""
+    text = str(raw or "").strip()
+    if not text or ("/" not in text and "›" not in text):
+        return ""
+    parent, sub = split_category_path(text)
+    if not parent or not sub:
+        return ""
+    valid_subs = _VALID_PARENT_SUBS.get(parent.lower())
+    if valid_subs and sub.lower() in valid_subs:
+        return format_category_path(parent, sub, sep=" / ")
+    return ""
+
+
+def _extract_raw_category_tokens(raw: Any) -> list[str]:
+    if raw is None:
+        return []
+    is_seq = isinstance(raw, (list, tuple))
+    items = list(raw) if is_seq else [raw]
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in items:
+        if item is None:
+            continue
+        if isinstance(item, dict):
+            s = str(item.get("@value") or item.get("name") or "").strip()
+        else:
+            s = str(item).strip()
+        if not s:
+            continue
+        parts = [s] if is_seq else re.split(r"[,;]", s)
+        for part in parts:
+            clean = part.strip()
+            if clean and clean.lower() not in seen:
+                seen.add(clean.lower())
+                out.append(clean)
+    return out
+
+
+def _extract_instruction_snippet(raw_instructions: Any, *, max_chars: int = 600) -> str:
+    chunks: list[str] = []
+    total = 0
+
+    def _visit(node: Any) -> None:
+        nonlocal total
+        if total >= max_chars or node is None:
+            return
+        if isinstance(node, str):
+            txt = node.strip()
+            if txt:
+                chunks.append(txt)
+                total += len(txt) + 1
+        elif isinstance(node, list):
+            for el in node:
+                _visit(el)
+        elif isinstance(node, dict):
+            for key in ("name", "text"):
+                val = node.get(key)
+                if isinstance(val, str) and val.strip():
+                    chunks.append(val.strip())
+                    total += len(val) + 1
+            if "itemListElement" in node:
+                _visit(node["itemListElement"])
+
+    _visit(raw_instructions)
+    return " ".join(chunks)[:max_chars]
+
+
+def _extract_keywords_tokens(raw: Any) -> list[str]:
+    if raw is None:
+        return []
+    items = list(raw) if isinstance(raw, (list, tuple)) else [raw]
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in items:
+        if item is None:
+            continue
+        s = str(item.get("@value") or item.get("name") or "").strip() if isinstance(item, dict) else str(item).strip()
+        if not s:
+            continue
+        parts = [s] if isinstance(raw, (list, tuple)) else s.split(",")
+        for part in parts:
+            clean = part.strip()
+            if clean and clean.lower() not in seen:
+                seen.add(clean.lower())
+                out.append(clean)
+    return out
+
+
+def infer_recipe_categories(
+    schema_dict: dict[str, Any],
+    *,
+    max_categories: int = 2,
+) -> list[str]:
+    """Infer 1..``max_categories`` canonical ``Parent / Subcategory`` paths for a recipe.
+
+    Existing exact canonical ``Parent / Subcategory`` values are preserved verbatim.
+    External/multilingual category tokens (EN/DE/FR/IT/ES/MT) and recipe content are
+    scored across the full canonical category tree.
+    """
+    limit = max(1, int(max_categories or 1))
+    raw_cats = _extract_raw_category_tokens(schema_dict.get("recipeCategory"))
+    exact_canonical: list[str] = []
+    exact_seen: set[str] = set()
+    for tok in raw_cats:
+        canon = _is_canonical_full_path(tok)
+        if canon and canon.lower() not in exact_seen:
+            exact_seen.add(canon.lower())
+            exact_canonical.append(canon)
+    if exact_canonical:
+        return exact_canonical[:limit]
+
+    top_hints: list[str] = []
+    top_hint_set: set[str] = set()
+    direct_hints: set[str] = set()
+    raw_kw = _extract_keywords_tokens(schema_dict.get("keywords"))
+    for tok in raw_cats:
+        folded = _ascii_fold_cat(tok)
+        if folded in _EXTERNAL_TOP_LEVEL_HINTS:
+            hint_parent = _EXTERNAL_TOP_LEVEL_HINTS[folded]
+            if hint_parent not in top_hint_set:
+                top_hint_set.add(hint_parent)
+                top_hints.append(hint_parent)
+        if folded in _DIRECT_CATEGORY_HINTS:
+            direct_hints.add(_DIRECT_CATEGORY_HINTS[folded])
+    for tok in raw_kw:
+        folded = _ascii_fold_cat(tok)
+        if folded in _DIRECT_CATEGORY_HINTS:
+            direct_hints.add(_DIRECT_CATEGORY_HINTS[folded])
+
+    # Build weighted ASCII-folded fields
+    alt_names = schema_dict.get("alternateName")
+    alt_list = [str(x) for x in alt_names] if isinstance(alt_names, list) else ([str(alt_names)] if alt_names else [])
+    title_text = _ascii_fold_cat(" ".join([str(schema_dict.get("name") or ""), *alt_list]))
+
+    cuisine_raw = schema_dict.get("recipeCuisine")
+    cuisine_list = [str(x) for x in cuisine_raw] if isinstance(cuisine_raw, list) else ([str(cuisine_raw)] if cuisine_raw else [])
+    meta_text = _ascii_fold_cat(" ".join([*raw_cats, *raw_kw, *cuisine_list]))
+
+    ings_raw = schema_dict.get("recipeIngredient")
+    if isinstance(ings_raw, str):
+        ings_list = [ln for ln in ings_raw.splitlines() if ln.strip()]
+    elif isinstance(ings_raw, list):
+        ings_list = [str(i) for i in ings_raw if i is not None]
+    else:
+        ings_list = []
+    ing_text = _ascii_fold_cat(" ".join(ings_list))
+
+    desc_text = str(schema_dict.get("description") or "")
+    inst_text = _extract_instruction_snippet(schema_dict.get("recipeInstructions"), max_chars=600)
+    body_text = _ascii_fold_cat(f"{desc_text} {inst_text}")
+
+    fields = (
+        (title_text, 6.0),
+        (meta_text, 3.0),
+        (ing_text, 1.5),
+        (body_text, 1.0),
+    )
+
+    scores: dict[str, float] = {}
+    for path, compiled in _COMPILED_SUBCAT_RULES.items():
+        parent, _sub = split_category_path(path)
+        score = 0.0
+        for pat, mult in compiled:
+            for field_text, field_weight in fields:
+                if field_text and pat.search(field_text):
+                    score += field_weight * mult
+        if path in direct_hints:
+            score += 4.0
+        if score > 0.0 and parent in top_hint_set:
+            score += 2.5
+        if score > 0.0:
+            scores[path] = score
+
+    # Prefer Bread & Baking / Cookies & Biscuits over Desserts / Cookies & Biscuits
+    # unless Desserts was explicitly signaled in category hints.
+    bread_cookies = "Bread & Baking / Cookies & Biscuits"
+    dessert_cookies = "Desserts / Cookies & Biscuits"
+    if bread_cookies in scores and dessert_cookies in scores:
+        if "Desserts" in top_hint_set and "Bread & Baking" not in top_hint_set:
+            scores.pop(bread_cookies, None)
+        else:
+            scores.pop(dessert_cookies, None)
+
+    ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+    if not ranked or ranked[0][1] < 4.0:
+        if top_hints:
+            return top_hints[:limit]
+        return ["Mains"]
+
+    top_path, top_score = ranked[0]
+    selected = [top_path]
+    for path, score in ranked[1:]:
+        if len(selected) >= limit:
+            break
+        if score >= 6.0 and score >= 0.65 * top_score:
+            selected.append(path)
+    return selected
+
+
+def apply_auto_categories(
+    schema_dict: dict[str, Any],
+    *,
+    max_categories: int = 2,
+) -> dict[str, Any]:
+    """Return a shallow copy of *schema_dict* with canonical auto-assigned ``recipeCategory``.
+
+    Non-canonical original ``recipeCategory`` tokens (e.g. ``"Dinner"``, ``"Hauptgericht"``)
+    are preserved inside ``keywords`` (deduplicated) so original labels stay searchable.
+    """
+    out = dict(schema_dict)
+    raw_cats = _extract_raw_category_tokens(out.get("recipeCategory"))
+    assigned = infer_recipe_categories(out, max_categories=max_categories)
+    out["recipeCategory"] = assigned[0] if len(assigned) == 1 else assigned
+
+    assigned_lower = {c.lower() for c in assigned}
+    extras: list[str] = []
+    for tok in raw_cats:
+        if _is_canonical_full_path(tok):
+            continue
+        if tok.lower() in assigned_lower:
+            continue
+        extras.append(tok)
+
+    if extras:
+        existing_kw = out.get("keywords")
+        kw_list = _extract_keywords_tokens(existing_kw)
+        kw_seen = {k.lower() for k in kw_list}
+        for tok in extras:
+            if tok.lower() not in kw_seen:
+                kw_seen.add(tok.lower())
+                kw_list.append(tok)
+        if isinstance(existing_kw, list):
+            out["keywords"] = kw_list
+        else:
+            out["keywords"] = ", ".join(kw_list)
     return out
 
 

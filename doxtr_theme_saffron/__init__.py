@@ -44,8 +44,10 @@ from .nutrition_filters import (
 from .schema_recipe import (
     CANONICAL_CATEGORY_TREE,
     SCHEMA_ORG_RECIPE_URL,
+    apply_auto_categories,
     category_match_keys,
     detect_recipe_format,
+    infer_recipe_categories,
     load_schema_recipe,
     normalize_recipe_categories,
     saffron_to_schema_jsonld,
@@ -54,7 +56,7 @@ from .schema_recipe import (
     split_category_path,
 )
 
-__version__ = "0.12.2"
+__version__ = "0.13.0"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = PACKAGE_DIR / "assets"
@@ -215,7 +217,7 @@ SAFFRON_BRANDING = BrandConfig(
     favicon=str(ASSETS_DIR / "saffron_favicon.png"),
     tagline="Editorial recipes, seasonal cooking notes & live quantity scaling",
     footer_text="Doxtr Saffron Culinary Theme",
-    repository_url="https://github.com/doxtr/doxtr-theme-saffron",
+    repository_url="https://github.com/doxtr-eu/doxtr-theme-saffron",
 )
 
 # Strictly avoid THEME_SPEC_FORBIDDEN_HTML_OPTIONS (short_name, brand_name, non-empty announcement_banner)
@@ -723,7 +725,9 @@ __all__ = [
     "SAFFRON_AI_GUIDANCE",
     "SAFFRON_THEME_SPEC",
     "SCHEMA_ORG_RECIPE_URL",
+    "apply_auto_categories",
     "detect_recipe_format",
+    "infer_recipe_categories",
     "load_schema_recipe",
     "schema_to_saffron_model",
     "saffron_to_schema_jsonld",
